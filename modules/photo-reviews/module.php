@@ -43,6 +43,7 @@ class ShopGlut_Module_Photo_Reviews extends ShopGlut_Module {
 	}
 
 	public function boot() {
+		add_shortcode( 'shopglut_review_photos', array( $this, 'shortcode' ) );
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			return;
 		}
@@ -159,6 +160,16 @@ class ShopGlut_Module_Photo_Reviews extends ShopGlut_Module {
 			}
 			echo '</div>';
 		}
+	}
+
+	/**
+	 * Shortcode [shopglut_review_photos id=""]: the same output as on the product page, anywhere.
+	 *
+	 * @param array $atts Attributes.
+	 * @return string
+	 */
+	public function shortcode( $atts ) {
+		return $this->shortcode_for_product( $atts, array( $this, 'strip' ) );
 	}
 }
 

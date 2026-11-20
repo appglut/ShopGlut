@@ -41,6 +41,7 @@ class ShopGlut_Module_Urgency extends ShopGlut_Module {
 	}
 
 	public function boot() {
+		add_shortcode( 'shopglut_urgency', array( $this, 'shortcode' ) );
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			return;
 		}
@@ -120,6 +121,16 @@ class ShopGlut_Module_Urgency extends ShopGlut_Module {
 		}
 		echo '<style>.sg-countdown{color:#b42318;margin:.4em 0}.sg-countdown-time{font-variant-numeric:tabular-nums}.sg-low-stock{color:#b54708;font-weight:600;margin:.4em 0}</style>';
 		echo '<script>(function(){var els=document.querySelectorAll(".sg-countdown");if(!els.length)return;function p(n){return n<10?"0"+n:n}function tick(){var now=Date.now()/1000;els.forEach(function(el){var s=Math.max(0,Math.floor(el.dataset.end-now)),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;el.querySelector(".sg-countdown-time").textContent=(d?d+"d ":"")+p(h)+":"+p(m)+":"+p(x);if(!s)el.style.display="none"})}tick();setInterval(tick,1000)})();</script>';
+	}
+
+	/**
+	 * Shortcode [shopglut_urgency id=""]: the same output as on the product page, anywhere.
+	 *
+	 * @param array $atts Attributes.
+	 * @return string
+	 */
+	public function shortcode( $atts ) {
+		return $this->shortcode_for_product( $atts, array( $this, 'single' ) );
 	}
 }
 

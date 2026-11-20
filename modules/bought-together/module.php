@@ -42,6 +42,7 @@ class ShopGlut_Module_Bought_Together extends ShopGlut_Module {
 	}
 
 	public function boot() {
+		add_shortcode( 'shopglut_bought_together', array( $this, 'shortcode' ) );
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			return;
 		}
@@ -61,9 +62,8 @@ class ShopGlut_Module_Bought_Together extends ShopGlut_Module {
 		$ids = get_transient( $key );
 		if ( false === $ids ) {
 			global $wpdb;
-			$lookup = $wpdb->prefix . 'wc_order_product_lookup';
 			// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from $wpdb->prefix.
-			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT b.product_id FROM {$lookup} a JOIN {$lookup} b ON a.order_id = b.order_id AND b.product_id <> a.product_id WHERE a.product_id = %d GROUP BY b.product_id ORDER BY COUNT(*) DESC LIMIT 10", $product_id ) );
+			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT b.product_id FROM {$wpdb->prefix}wc_order_product_lookup a JOIN {$wpdb->prefix}wc_order_product_lookup b ON a.order_id = b.order_id AND b.product_id <> a.product_id WHERE a.product_id = %d GROUP BY b.product_id ORDER BY COUNT(*) DESC LIMIT 10", $product_id ) );
 			// phpcs:enable
 			$ids = array_map( 'intval', (array) $ids );
 			set_transient( $key, $ids, DAY_IN_SECONDS );
@@ -111,11 +111,13 @@ class ShopGlut_Module_Bought_Together extends ShopGlut_Module {
 			return;
 		}
 		array_unshift( $items, $product );
-		$checked = $this->opt( 'checked', 1 ) ? ' checked' : '';
-		echo '<section class="sg-fbt"><h2>' . esc_html( $this->opt( 'title', __( 'Frequently bought together', 'shopglut' ) ) ) . '</h2><form method="post" class="sg-fbt-form">' . wp_nonce_field( 'sg_fbt', 'sg_fbt_nonce', true, false ) . '<ul>';
+		$checked = (bool) $this->opt( 'checked', 1 );
+		echo '<section class="sg-fbt"><h2>' . esc_html( $this->opt( 'title', __( 'Frequently bought together', 'shopglut' ) ) ) . '</h2><form method="post" class="sg-fbt-form">';
+		wp_nonce_field( 'sg_fbt', 'sg_fbt_nonce' );
+		echo '<ul>';
 		foreach ( $items as $i => $p ) {
 			$price = (float) wc_get_price_to_display( $p );
-			echo '<li><label><input type="checkbox" name="sg_fbt[]" value="' . esc_attr( $p->get_id() ) . '" data-price="' . esc_attr( $price ) . '"' . ( 0 === $i ? ' checked' : $checked ) . '> ' . wp_kses_post( $p->get_image( 'thumbnail' ) ) . ' <span>' . ( 0 === $i ? '<strong>' . esc_html__( 'This item:', 'shopglut' ) . '</strong> ' : '' ) . esc_html( $p->get_name() ) . '</span> <span class="sg-fbt-price">' . wp_kses_post( $p->get_price_html() ) . '</span></label></li>';
+			echo '<li><label><input type="checkbox" name="sg_fbt[]" value="' . esc_attr( $p->get_id() ) . '" data-price="' . esc_attr( $price ) . '"' . ( ( 0 === $i || $checked ) ? ' checked' : '' ) . '> ' . wp_kses_post( $p->get_image( 'thumbnail' ) ) . ' <span>' . ( 0 === $i ? '<strong>' . esc_html__( 'This item:', 'shopglut' ) . '</strong> ' : '' ) . esc_html( $p->get_name() ) . '</span> <span class="sg-fbt-price">' . wp_kses_post( $p->get_price_html() ) . '</span></label></li>';
 		}
 		$fmt = array( 'symbol' => html_entity_decode( get_woocommerce_currency_symbol() ), 'pos' => get_option( 'woocommerce_currency_pos' ), 'dec' => wc_get_price_decimals() );
 		echo '</ul><p class="sg-fbt-total">' . esc_html__( 'Total:', 'shopglut' ) . ' <strong data-fmt="' . esc_attr( wp_json_encode( $fmt ) ) . '"></strong></p><button type="submit" class="button alt">' . esc_html( $this->opt( 'button', __( 'Add selected to cart', 'shopglut' ) ) ) . '</button></form></section>';
@@ -144,6 +146,16 @@ class ShopGlut_Module_Bought_Together extends ShopGlut_Module {
 			exit;
 		}
 		return $added;
+	}
+
+	/**
+	 * Shortcode [shopglut_bought_together id=""]: the same output as on the product page, anywhere.
+	 *
+	 * @param array $atts Attributes.
+	 * @return string
+	 */
+	public function shortcode( $atts ) {
+		return $this->shortcode_for_product( $atts, array( $this, 'show' ) );
 	}
 }
 

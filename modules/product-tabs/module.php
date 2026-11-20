@@ -40,6 +40,7 @@ class ShopGlut_Module_Product_Tabs extends ShopGlut_Module {
 	}
 
 	public function boot() {
+		add_shortcode( 'shopglut_product_tabs', array( $this, 'shortcode' ) );
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			return;
 		}
@@ -116,6 +117,16 @@ class ShopGlut_Module_Product_Tabs extends ShopGlut_Module {
 			$product->update_meta_data( '_sg_tab_content', wp_kses_post( wp_unslash( $_POST['_sg_tab_content'] ) ) );
 		}
 		// phpcs:enable
+	}
+
+	/**
+	 * Shortcode [shopglut_product_tabs id=""]: the same output as on the product page, anywhere.
+	 *
+	 * @param array $atts Attributes.
+	 * @return string
+	 */
+	public function shortcode( $atts ) {
+		return $this->shortcode_for_product( $atts, 'woocommerce_output_product_data_tabs' );
 	}
 }
 

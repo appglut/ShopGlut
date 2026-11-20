@@ -41,6 +41,7 @@ class ShopGlut_Module_Size_Chart extends ShopGlut_Module {
 	}
 
 	public function boot() {
+		add_shortcode( 'shopglut_size_chart', array( $this, 'shortcode' ) );
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			return;
 		}
@@ -115,6 +116,16 @@ class ShopGlut_Module_Size_Chart extends ShopGlut_Module {
 		if ( isset( $_POST['_sg_size_chart'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$product->update_meta_data( '_sg_size_chart', sanitize_textarea_field( wp_unslash( $_POST['_sg_size_chart'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		}
+	}
+
+	/**
+	 * Shortcode [shopglut_size_chart id=""]: the same output as on the product page, anywhere.
+	 *
+	 * @param array $atts Attributes.
+	 * @return string
+	 */
+	public function shortcode( $atts ) {
+		return $this->shortcode_for_product( $atts, array( $this, 'show' ) );
 	}
 }
 

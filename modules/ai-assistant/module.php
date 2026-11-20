@@ -15,6 +15,13 @@ defined( 'ABSPATH' ) || exit;
  */
 class ShopGlut_Module_Ai_Assistant extends ShopGlut_Module {
 
+	/**
+	 * True once the chat was printed by the shortcode, so the footer does not print it again.
+	 *
+	 * @var bool
+	 */
+	private $placed = false;
+
 	public function id() {
 		return 'ai-assistant';
 	}
@@ -45,6 +52,7 @@ class ShopGlut_Module_Ai_Assistant extends ShopGlut_Module {
 	}
 
 	public function boot() {
+		add_shortcode( 'shopglut_ai_assistant', array( $this, 'shortcode' ) );
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			return;
 		}
@@ -116,6 +124,7 @@ class ShopGlut_Module_Ai_Assistant extends ShopGlut_Module {
 				$ids = array_merge( $ids, get_posts( $base + array( 's' => $w ) ) );
 				$cat = get_term_by( 'slug', sanitize_title( $w ), 'product_cat' );
 				if ( $cat ) {
+					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- One category, capped by the limit.
 					$ids = array_merge( $ids, get_posts( $base + array( 'tax_query' => array( array( 'taxonomy' => 'product_cat', 'terms' => $cat->term_id ) ) ) ) );
 				}
 			}
@@ -217,8 +226,11 @@ class ShopGlut_Module_Ai_Assistant extends ShopGlut_Module {
 		return rest_ensure_response( $out );
 	}
 
-	public function widget() {
-		if ( 'all' !== $this->opt( 'where', 'shop' ) && ! ( function_exists( 'is_woocommerce' ) && is_woocommerce() ) ) {
+	public function widget( $force = false ) {
+		if ( $this->placed && ! $force ) {
+			return;
+		}
+		if ( ! $force && 'all' !== $this->opt( 'where', 'shop' ) && ! ( function_exists( 'is_woocommerce' ) && is_woocommerce() ) ) {
 			return;
 		}
 		$api = esc_url_raw( rest_url( 'shopglut/v1/assistant' ) );
@@ -226,6 +238,21 @@ class ShopGlut_Module_Ai_Assistant extends ShopGlut_Module {
 		echo '<div id="sg-ai-panel" class="sg-ai-panel" hidden><div class="sg-ai-head"><strong>' . esc_html( $this->opt( 'title', __( 'Shopping assistant', 'shopglut' ) ) ) . '</strong><button type="button" class="sg-ai-close" aria-label="' . esc_attr__( 'Close', 'shopglut' ) . '">×</button></div><div class="sg-ai-log" aria-live="polite"><div class="sg-ai-msg bot">' . esc_html( $this->opt( 'greeting', __( 'Hi! Tell me what you are looking for, and your budget.', 'shopglut' ) ) ) . '</div></div><form class="sg-ai-form"><input type="text" maxlength="500" required placeholder="' . esc_attr__( 'Type your message…', 'shopglut' ) . '"><button type="submit">' . esc_html__( 'Send', 'shopglut' ) . '</button></form></div></div>';
 		echo '<style>.sg-ai{position:fixed;right:16px;bottom:16px;z-index:99990;font-size:15px}.sg-ai-open{border:0;border-radius:99px;padding:12px 18px;background:#111827;color:#fff;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.2)}.sg-ai-panel{position:absolute;right:0;bottom:56px;width:min(360px,calc(100vw - 32px));height:min(520px,70vh);display:flex;flex-direction:column;background:#fff;color:#111;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.25);overflow:hidden}.sg-ai-panel[hidden]{display:none}.sg-ai-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#111827;color:#fff}.sg-ai-close{background:none;border:0;color:#fff;font-size:22px;cursor:pointer}.sg-ai-log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}.sg-ai-msg{max-width:85%;padding:8px 12px;border-radius:12px;white-space:pre-wrap}.sg-ai-msg.bot{background:#f3f4f6;align-self:flex-start}.sg-ai-msg.me{background:#111827;color:#fff;align-self:flex-end}.sg-ai-card{display:flex;gap:8px;align-items:center;border:1px solid #e5e7eb;border-radius:10px;padding:6px;text-decoration:none;color:inherit}.sg-ai-card img{width:44px;height:44px;object-fit:cover;border-radius:6px}.sg-ai-card small{display:block;opacity:.7}.sg-ai-card .sg-ai-add{margin-left:auto;font-size:12px;padding:4px 8px;border-radius:6px;background:#111827;color:#fff;text-decoration:none}.sg-ai-form{display:flex;gap:6px;padding:10px;border-top:1px solid #e5e7eb}.sg-ai-form input{flex:1;min-width:0;padding:8px 10px;border:1px solid #d1d5db;border-radius:8px}.sg-ai-form button{border:0;border-radius:8px;padding:8px 12px;background:#111827;color:#fff;cursor:pointer}</style>';
 		echo '<script>(function(){var w=document.getElementById("sg-ai");if(!w)return;var o=w.querySelector(".sg-ai-open"),p=w.querySelector(".sg-ai-panel"),log=w.querySelector(".sg-ai-log"),f=w.querySelector(".sg-ai-form"),i=f.querySelector("input"),hist=[],api=' . wp_json_encode( $api ) . ';function e(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c]})}function add(cls,html){var d=document.createElement("div");d.className="sg-ai-msg "+cls;d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}function toggle(s){p.hidden=!s;o.setAttribute("aria-expanded",s);if(s)i.focus()}o.addEventListener("click",function(){toggle(p.hidden)});w.querySelector(".sg-ai-close").addEventListener("click",function(){toggle(false)});f.addEventListener("submit",function(ev){ev.preventDefault();var m=i.value.trim();if(!m)return;i.value="";add("me",e(m));var t=add("bot","…");fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:m,history:hist})}).then(function(r){return r.json()}).then(function(d){var h=e(d.reply||"");(d.products||[]).forEach(function(x){h+="<a class=sg-ai-card href=\\""+e(x.url)+"\\">"+(x.image?"<img src=\\""+e(x.image)+"\\" alt=\\"\\">":"")+"<span>"+e(x.name)+"<small>"+e(x.price_html)+"</small></span><span class=sg-ai-add data-href=\\""+e(x.cart_url)+"\\">' . esc_js( __( 'Add', 'shopglut' ) ) . '</span></a>"});t.innerHTML=h;hist.push({role:"user",text:m},{role:"assistant",text:d.reply||""});hist=hist.slice(-12);log.scrollTop=log.scrollHeight}).catch(function(){t.textContent="' . esc_js( __( 'Sorry, something went wrong. Please try again.', 'shopglut' ) ) . '"})});log.addEventListener("click",function(ev){var a=ev.target.closest(".sg-ai-add");if(a){ev.preventDefault();location.href=a.dataset.href}})})();</script>';
+	}
+
+	/**
+	 * Shortcode [shopglut_ai_assistant]: puts the chat button on this page, on any page.
+	 *
+	 * @return string
+	 */
+	public function shortcode() {
+		if ( $this->placed ) {
+			return '';
+		}
+		ob_start();
+		$this->widget( true );
+		$this->placed = true;
+		return ob_get_clean();
 	}
 }
 

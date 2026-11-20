@@ -43,6 +43,7 @@ class ShopGlut_Module_Product_Video extends ShopGlut_Module {
 	}
 
 	public function boot() {
+		add_shortcode( 'shopglut_product_video', array( $this, 'shortcode' ) );
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			return;
 		}
@@ -104,6 +105,16 @@ class ShopGlut_Module_Product_Video extends ShopGlut_Module {
 		if ( isset( $_POST[ self::META ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$product->update_meta_data( self::META, esc_url_raw( wp_unslash( $_POST[ self::META ] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		}
+	}
+
+	/**
+	 * Shortcode [shopglut_product_video id=""]: the same output as on the product page, anywhere.
+	 *
+	 * @param array $atts Attributes.
+	 * @return string
+	 */
+	public function shortcode( $atts ) {
+		return $this->shortcode_for_product( $atts, array( $this, 'show' ) );
 	}
 }
 

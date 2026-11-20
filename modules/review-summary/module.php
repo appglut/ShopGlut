@@ -40,6 +40,7 @@ class ShopGlut_Module_Review_Summary extends ShopGlut_Module {
 	}
 
 	public function boot() {
+		add_shortcode( 'shopglut_review_summary', array( $this, 'shortcode' ) );
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			return;
 		}
@@ -108,6 +109,16 @@ class ShopGlut_Module_Review_Summary extends ShopGlut_Module {
 		}
 		/* translators: %d: count */
 		echo '<div class="sg-review-summary"><p>' . esc_html( $saved['text'] ) . '</p><small>' . esc_html( sprintf( _n( 'AI summary of %d review', 'AI summary of %d reviews', (int) $saved['count'], 'shopglut' ), (int) $saved['count'] ) ) . '</small></div><style>.sg-review-summary{padding:12px 14px;border-radius:10px;background:rgba(0,0,0,.04);margin:0 0 1.2em}.sg-review-summary p{margin:0 0 4px}.sg-review-summary small{opacity:.65}</style>';
+	}
+
+	/**
+	 * Shortcode [shopglut_review_summary id=""]: the review summary anywhere.
+	 *
+	 * @param array $atts Attributes.
+	 * @return string
+	 */
+	public function shortcode( $atts ) {
+		return $this->shortcode_for_product( $atts, array( $this, 'show' ) );
 	}
 }
 

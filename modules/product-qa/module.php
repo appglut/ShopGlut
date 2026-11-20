@@ -44,6 +44,7 @@ class ShopGlut_Module_Product_Qa extends ShopGlut_Module {
 	}
 
 	public function boot() {
+		add_shortcode( 'shopglut_product_qa', array( $this, 'shortcode' ) );
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			return;
 		}
@@ -118,7 +119,8 @@ class ShopGlut_Module_Product_Qa extends ShopGlut_Module {
 			echo '</div>';
 		}
 		if ( is_user_logged_in() || $this->opt( 'guests', 1 ) ) {
-			echo '<form method="post" class="sg-qa-form"><h4>' . esc_html__( 'Ask a question', 'shopglut' ) . '</h4>' . wp_nonce_field( 'sg_qa_' . $product->get_id(), 'sg_qa_nonce', true, false );
+			echo '<form method="post" class="sg-qa-form"><h4>' . esc_html__( 'Ask a question', 'shopglut' ) . '</h4>';
+			wp_nonce_field( 'sg_qa_' . $product->get_id(), 'sg_qa_nonce' );
 			echo '<input type="hidden" name="sg_qa_product" value="' . esc_attr( $product->get_id() ) . '">';
 			if ( ! is_user_logged_in() ) {
 				echo '<p><input type="text" name="sg_qa_name" required placeholder="' . esc_attr__( 'Your name', 'shopglut' ) . '"> <input type="email" name="sg_qa_email" required placeholder="' . esc_attr__( 'Your email', 'shopglut' ) . '"></p>';
@@ -172,6 +174,16 @@ class ShopGlut_Module_Product_Qa extends ShopGlut_Module {
 			exit;
 		}
 		return $id;
+	}
+
+	/**
+	 * Shortcode [shopglut_product_qa id=""]: the same output as on the product page, anywhere.
+	 *
+	 * @param array $atts Attributes.
+	 * @return string
+	 */
+	public function shortcode( $atts ) {
+		return $this->shortcode_for_product( $atts, array( $this, 'render' ) );
 	}
 }
 

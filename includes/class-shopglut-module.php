@@ -240,4 +240,37 @@ abstract class ShopGlut_Module {
 		}
 		return $out;
 	}
+
+	/**
+	 * Run a module's product output inside a shortcode: for the product in id="", or the current product.
+	 * Sets the global product and post for the call and restores them afterwards.
+	 *
+	 * @param array    $atts     Shortcode attributes (id = product ID).
+	 * @param callable $callback Prints the output.
+	 * @return string
+	 */
+	protected function shortcode_for_product( $atts, $callback ) {
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			return '';
+		}
+		$atts = shortcode_atts( array( 'id' => 0 ), $atts );
+		$id   = absint( $atts['id'] );
+		if ( ! $id ) {
+			$id = (int) get_the_ID();
+		}
+		$product = $id ? wc_get_product( $id ) : false;
+		if ( ! $product ) {
+			return '';
+		}
+		$old_product = isset( $GLOBALS['product'] ) ? $GLOBALS['product'] : null;
+		$old_post    = isset( $GLOBALS['post'] ) ? $GLOBALS['post'] : null;
+		$GLOBALS['product'] = $product; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
+		$GLOBALS['post']    = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride
+		ob_start();
+		call_user_func( $callback );
+		$out = ob_get_clean();
+		$GLOBALS['product'] = $old_product; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
+		$GLOBALS['post']    = $old_post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
+		return $out;
+	}
 }
