@@ -1,5 +1,8 @@
 # Shop & Archive Builder: Feature Spec
 
+> **2026-11-29:** the numbered templates of this builder were deleted (code, settings and pictures). It uses page
+> designs only. Anything below about numbered templates is history; the feature items are still a wish list.
+
 - **ID**: `shop-archive`
 - **Type**: builder. Each layout uses one card template. All templates share `settings/layout.php`.
 - **Templates**: Free card templates 1–10, Pro 11–19.

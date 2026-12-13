@@ -66,6 +66,25 @@ class ShopGlut_Layout_Panel extends ShopGlut_Options_Panel {
 	 * @return void
 	 */
 	public function write( $values ) {
+		// Theme and template settings of modules are saved by their own screen, not by this panel: keep them.
+		$layout = ShopGlut_Layouts::get( $this->layout_id );
+		if ( $layout ) {
+			$values = (array) $values;
+			unset( $values['modules'] );
+			// A module that is off has no fields in the editor: what the design stored for it stays.
+			foreach ( (array) $layout['settings'] as $key => $stored ) {
+				if ( 0 === strpos( (string) $key, 'sgm_' ) && empty( $values[ $key ] ) && ! shopglut_module_enabled( substr( $key, 4 ) ) ) {
+					$values[ $key ] = $stored;
+				}
+			}
+			if ( isset( $layout['settings']['modules'] ) ) {
+				$values['modules'] = $layout['settings']['modules'];
+			}
+			// A module without Display Rules fields (Variation Swatches: attributes are chosen on its Attributes tab) keeps what it stored.
+			if ( ! isset( $values['display'] ) && isset( $layout['settings']['display'] ) ) {
+				$values['display'] = $layout['settings']['display'];
+			}
+		}
 		ShopGlut_Layouts::update( $this->layout_id, array( 'settings' => $values ) );
 	}
 }
@@ -136,7 +155,8 @@ class ShopGlut_Panels {
 				'menu_capability'    => ShopGlut_Admin::cap( 'settings' ),
 				'framework_title'    => __( 'Settings', 'shopglut' ),
 				'theme'              => 'light',
-				'accent'             => '#7c3aed',
+				'sticky_header'      => false, // The panel header scrolls with the page (only the ShopGlut header stays on top).
+				'accent'             => '#e94560',
 				'logo_icon'          => 'dashicons-admin-generic',
 				'show_theme_toggle'  => false,
 				'show_reset_all'     => true,
@@ -159,12 +179,12 @@ class ShopGlut_Panels {
 			if ( ! $registry->is_enabled( $id ) ) {
 				continue;
 			}
-			$sections = $module->settings_sections();
-			if ( ! $sections ) {
+			if ( ! $module->has_settings() ) {
 				continue;
 			}
-			$unique = self::module_option( $id );
-			$info   = $module->get_info();
+			$sections = $module->settings_sections();
+			$unique   = self::module_option( $id );
+			$info     = $module->get_info();
 			/**
 			 * Sections of a module's Settings panel. ShopGlut Pro adds its options here.
 			 *

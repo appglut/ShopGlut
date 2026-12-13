@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name: ShopGlut – Product, Shop, Filter, Swatches, Wishlist & More Builder for WooCommerce
+ * Plugin Name: ShopGlut – Variation Swatches, Wishlist, Ajax Search, Product Badges, Themes and Page Builder for WooCommerce
  * Plugin URI:  https://wordpress.org/plugins/shopglut/
- * Description: All-in-one WooCommerce builder: product page, shop & archive, cart, checkout fields, thank you page, swatches, badges, filters, wishlist and side cart, managed from one modern admin.
- * Version:     2.1.0
+ * Description: Complete WooCommerce store themes (5 free, 5 Pro), page builders with ready designs and a live preview, Variation Swatches, Wishlist, Ajax Search and Product Badges.
+ * Version:     2.4.0
  * Author:      AppGlut
  * Author URI:  https://www.appglut.com
  * License:     GPLv2 or later
@@ -18,17 +18,26 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHOPGLUT_VERSION', '2.1.0' );
+define( 'SHOPGLUT_VERSION', '2.4.0' );
 define( 'SHOPGLUT_FILE', __FILE__ );
 define( 'SHOPGLUT_BASENAME', plugin_basename( __FILE__ ) );
 define( 'SHOPGLUT_PATH', plugin_dir_path( __FILE__ ) );
 define( 'SHOPGLUT_URL', plugin_dir_url( __FILE__ ) );
-define( 'SHOPGLUT_DB_VERSION', '1' );
+define( 'SHOPGLUT_DB_VERSION', '2' );
+
+add_action(
+	'before_woocommerce_init',
+	static function () {
+		if ( class_exists( '\\Automattic\\WooCommerce\\Utilities\\FeaturesUtil' ) ) {
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', SHOPGLUT_FILE, true );
+		}
+	}
+);
 
 /** Version of the admin extension API (window.shopglut) that ShopGlut Pro and other add-ons build on. */
 define( 'SHOPGLUT_EXTEND_API', 1 );
 
-define( 'SHOPGLUT_UPGRADE_URL', 'https://www.appglut.com/shopglut-pro/' );
+define( 'SHOPGLUT_UPGRADE_URL', 'https://www.appglut.com/shopglut/' );
 
 // Options framework: the first loaded copy of AppGlut wins, so a newer copy in another plugin is fine too.
 require_once SHOPGLUT_PATH . 'libraries/appglut-framework/appglut-framework.php';
@@ -44,7 +53,16 @@ require_once SHOPGLUT_PATH . 'includes/class-shopglut-settings.php';
 require_once SHOPGLUT_PATH . 'includes/class-shopglut-frontend.php';
 require_once SHOPGLUT_PATH . 'includes/class-shopglut-admin.php';
 require_once SHOPGLUT_PATH . 'includes/class-shopglut-ajax.php';
+require_once SHOPGLUT_PATH . 'includes/class-shopglut-library.php';
+require_once SHOPGLUT_PATH . 'includes/class-shopglut-presentation.php';
+require_once SHOPGLUT_PATH . 'includes/class-shopglut-theme.php';
+require_once SHOPGLUT_PATH . 'includes/class-shopglut-setup.php';
+foreach ( array( 'slots', 'designs', 'module-designs', 'design-modules', 'design-live', 'design-view', 'design-product', 'design-shop', 'design-flow', 'design-router' ) as $shopglut_file ) {
+	require_once SHOPGLUT_PATH . 'includes/designs/class-shopglut-' . $shopglut_file . '.php';
+}
 
+// Setup first: it tells a new install from an update by the tables not being there yet.
+register_activation_hook( __FILE__, array( 'ShopGlut_Setup', 'on_activate' ) );
 register_activation_hook( __FILE__, array( 'ShopGlut_DB', 'install' ) );
 
 // On init: modules use translated strings, which WordPress loads from init on.
@@ -63,13 +81,20 @@ function shopglut_init() {
 		return;
 	}
 
+	ShopGlut_Designs::init();
+	ShopGlut_Module_Designs::init();
+	ShopGlut_Design_Modules::init();
+	ShopGlut_Design_Live::init();
 	ShopGlut_Modules::instance()->load();
+	ShopGlut_Design_Router::init();
 	ShopGlut_Settings::instance();
 	ShopGlut_Panels::instance();
 	ShopGlut_Frontend::instance();
+	ShopGlut_Theme::init();
 
 	if ( is_admin() ) {
 		ShopGlut_Admin::instance();
+		ShopGlut_Setup::init();
 		ShopGlut_Ajax::instance();
 	}
 

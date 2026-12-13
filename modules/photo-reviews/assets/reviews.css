@@ -1,0 +1,65 @@
+.sg-review-photos{display:flex;gap:6px;flex-wrap:wrap;margin:.4em 0}
+.sg-review-photos img{width:72px!important;height:72px!important;object-fit:cover;border-radius:6px;float:none!important;margin:0!important;padding:0!important;border:0!important}
+.sg-review-summary-bars{max-width:380px;margin:0 0 1em}
+.sg-review-summary-bars>a{display:grid;grid-template-columns:70px 1fr 34px;gap:8px;align-items:center;text-decoration:none;color:inherit;font-size:.9em}
+.sg-review-summary-bars i{display:block;height:8px;border-radius:99px;background:rgba(0,0,0,.1);overflow:hidden}
+.sg-review-summary-bars b{display:block;height:100%;background:#f59e0b}
+.sg-review-vote{background:none;border:1px solid rgba(0,0,0,.18);border-radius:99px;color:inherit;font-size:.8em;padding:2px 12px;cursor:pointer}
+.sg-review-vote:disabled{opacity:.55}
+dialog.sg-photo-view{position:fixed;inset:0;margin:auto;width:fit-content;height:fit-content;max-width:94vw;max-height:94vh;padding:0;border:0;background:#000;border-radius:8px;overflow:hidden}
+dialog.sg-photo-view::backdrop{background:rgba(0,0,0,.8)}
+dialog.sg-photo-view img{display:block;max-width:94vw;max-height:90vh}
+dialog.sg-photo-view button{position:absolute;background:rgba(0,0,0,.55);color:#fff;border:0;font-size:22px;width:40px;height:40px;border-radius:50%;cursor:pointer}
+dialog.sg-photo-view .is-close{top:8px;right:8px}
+dialog.sg-photo-view .is-prev{left:8px;top:calc(50% - 20px)}
+dialog.sg-photo-view .is-next{right:8px;top:calc(50% - 20px)}
+.sg-review-toolbar{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;margin:0 0 1em;font-size:.9em}
+.sg-verified{display:inline-block;font-size:.75em;border:1px solid currentColor;border-radius:99px;padding:0 8px;color:#067647}
+.sg-review-details{margin:.4em 0;font-size:.85em}
+.sg-review-details>div{display:flex;gap:8px}
+.sg-review-details dt{font-weight:600;margin:0}
+.sg-review-details dd{margin:0}
+.sg-reviews{display:grid;gap:16px;grid-template-columns:repeat(var(--sg-cols,3),minmax(0,1fr))}
+.sg-reviews.is-list{grid-template-columns:1fr}
+.sg-reviews.is-masonry{display:block;columns:var(--sg-cols,3);column-gap:16px}
+.sg-reviews.is-masonry>.sg-review-card{break-inside:avoid;margin:0 0 16px}
+.sg-reviews.is-slider{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.sg-reviews.is-slider>.sg-review-card{flex:0 0 min(300px,85%);scroll-snap-align:start}
+.sg-review-card{border:1px solid rgba(128,128,128,.3);border-radius:10px;padding:14px}
+.sg-review-card footer{font-size:.85em;opacity:.8}
+.sg-stars{color:#f59e0b}
+.sg-review-form textarea{width:100%}
+@media(max-width:700px){.sg-reviews.is-grid{grid-template-columns:1fr}.sg-reviews.is-masonry{columns:1}}
+.sg-review-helpers{margin:0 0 .8em}
+.sg-canned{background:none;border:1px solid rgba(128,128,128,.4);border-radius:99px;color:inherit;font-size:.85em;padding:3px 12px;margin:0 2px 6px 0;cursor:pointer}
+.sg-review-tags a{display:inline-block;border:1px solid rgba(128,128,128,.4);border-radius:99px;font-size:.8em;padding:1px 10px;margin:0 2px 4px 0;text-decoration:none}
+.sg-initials{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font-weight:600;line-height:1}
+.woocommerce #reviews #comments ol.commentlist li .sg-initials{float:left;position:absolute;top:0;left:0}
+.sg-send-status{font-weight:600}
+.sg-reviews-cards #reviews #comments ol.commentlist li .comment-text{border:1px solid rgba(128,128,128,.3);border-radius:12px;padding:14px 16px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.sg-reviews-dark .sg-review-card,.sg-reviews-dark .sg-review-summary-bars,.sg-reviews-dark #reviews #comments ol.commentlist li .comment-text{background:#1e2127;color:#e8eaed;border-color:#3a3f47}
+.sg-reviews-dark .sg-review-summary-bars{padding:12px;border-radius:10px}
+.sg-reviews-dark .sg-review-card a,.sg-reviews-dark .sg-review-summary-bars a,.sg-reviews-dark #reviews .comment-text :is(a,p,strong,time,dt,dd){color:inherit}
+@media(prefers-color-scheme:dark){
+.sg-reviews-auto .sg-review-card,.sg-reviews-auto .sg-review-summary-bars,.sg-reviews-auto #reviews #comments ol.commentlist li .comment-text{background:#1e2127;color:#e8eaed;border-color:#3a3f47}
+.sg-reviews-auto .sg-review-summary-bars{padding:12px;border-radius:10px}
+.sg-reviews-auto .sg-review-card a,.sg-reviews-auto .sg-review-summary-bars a,.sg-reviews-auto #reviews .comment-text :is(a,p,strong,time,dt,dd){color:inherit}
+}
+
+.sg-review-rule{padding:12px 16px;border:1px solid currentColor;border-radius:8px;opacity:.85}
+.sg-reviews.sg-featured{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));margin:0 0 1em}
+.sg-review-summary-bars .sg-featured{max-width:none}
+.woocommerce .comment-text:has(.sg-verified) .woocommerce-review__verified{display:none}
+.sg-reviews-dark #reviews #comments ol.commentlist li .comment-text :is(.meta,.woocommerce-review__author,.woocommerce-review__published-date,.woocommerce-review__dash){color:#c3c8d0}
+.sg-reviews-dark .sg-verified{color:#4ade80;border-color:#4ade80}
+@media (prefers-color-scheme:dark){.sg-reviews-auto #reviews #comments ol.commentlist li .comment-text :is(.meta,.woocommerce-review__author,.woocommerce-review__published-date,.woocommerce-review__dash){color:#c3c8d0}.sg-reviews-auto .sg-verified{color:#4ade80;border-color:#4ade80}}
+
+/* ShopGlut themes: buttons take the theme's accent; links keep the text colour. */
+body[class*="wp-theme-shopglut-"]{--sg-accent:var(--accent,var(--clay,#111827));--sg-on-accent:var(--on-accent,#fff)}
+body[class*="wp-theme-shopglut-"] #review_form #respond .form-submit input.submit,
+body[class*="wp-theme-shopglut-"] .sg-review-toolbar button.button,
+body[class*="wp-theme-shopglut-"] #sg-thanks-pop a.button{background:var(--sg-accent);border-color:var(--sg-accent);color:var(--sg-on-accent);border-radius:999px;padding:10px 22px}
+body[class*="wp-theme-shopglut-"] :is(.sg-review-share,.sg-review-summary-bars,.sg-review-tags) a,
+body[class*="wp-theme-shopglut-"] .sg-review-rule a{color:inherit}
+body[class*="wp-theme-shopglut-"] :is(.sg-canned,.sg-review-tags a,.sg-review-vote):hover{border-color:var(--sg-accent)}
+body[class*="wp-theme-shopglut-"] .sg-review-photos+.woocommerce-Reviews-title{margin-top:1em}

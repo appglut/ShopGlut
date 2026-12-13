@@ -1,12 +1,16 @@
-/* ShopGlut admin. Accent: #7c3aed. */
+/* ShopGlut admin. Same tone as FormGlut: dark navy header, one flat accent (#e94560), no gradients. */
 :root {
-  --sg-accent: #7c3aed;
-  --sg-accent-soft: #f3effe;
-  --sg-ink: #1b1530;
-  --sg-text: #475069;
-  --sg-muted: #8a91a8;
-  --sg-line: #ebe9f3;
-  --sg-bg: #f4f5fa;
+  --sg-accent: #e94560;
+  --sg-accent-dark: color-mix(in srgb, var(--sg-accent) 82%, #000);
+  --sg-accent-border: color-mix(in srgb, var(--sg-accent) 30%, #fff);
+  --sg-accent-soft: color-mix(in srgb, var(--sg-accent) 8%, #fff);
+  --sg-accent-softer: color-mix(in srgb, var(--sg-accent) 4%, #fff);
+  --sg-navy: #1a1a2e;
+  --sg-ink: #1a1a2e;
+  --sg-text: #475569;
+  --sg-muted: #64748b;
+  --sg-line: #e8ecf1;
+  --sg-bg: #f5f6fa;
   --sg-card: #fff;
   --sg-radius: 14px;
 }
@@ -26,6 +30,19 @@ body.shopglut-admin-page #wpbody-content > .wrap { margin: 0; }
 .sg-title { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 700; color: var(--sg-ink); }
 .sg-subtitle { margin: 6px 0 0; font-size: 14px; color: var(--sg-text); max-width: 720px; }
 .sg-page-actions, .sg-module-side { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+/* Module type tabs (each type is also a WordPress menu item) */
+.sg-type-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; }
+.sg-type-tabs button {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--sg-line); background: #fff; color: var(--sg-text); font: inherit; font-size: 13px; font-weight: 500;
+  cursor: pointer; transition: border-color .15s, color .15s, background .15s;
+}
+.sg-type-tabs button:hover { border-color: var(--sg-accent-border); color: var(--sg-accent); }
+.sg-type-tabs button:focus-visible { outline: 2px solid color-mix(in srgb, var(--sg-accent) 60%, transparent); outline-offset: 2px; }
+.sg-type-tabs button span { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: #f1f5f9; color: var(--sg-muted); font-size: 11px; font-weight: 600; text-align: center; }
+.sg-type-tabs button.active { border-color: var(--sg-accent); background: var(--sg-accent); color: #fff; }
+.sg-type-tabs button.active span { background: rgba(255,255,255,.22); color: #fff; }
+.sg-type-tabs + section > .sg-section-title { margin-top: 0; }
 .sg-section-title { margin: 30px 0 14px; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--sg-muted); }
 .sg-muted { color: var(--sg-muted); font-size: 13px; }
 
@@ -36,21 +53,26 @@ body.shopglut-admin-page #wpbody-content > .wrap { margin: 0; }
   color: var(--sg-accent); background: var(--sg-accent-soft);
 }
 .sg-module-head .sg-module-icon { width: 52px; height: 52px; font-size: 22px; border-radius: 14px; }
-.sg-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: #e9e7f3; }
+.sg-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: #eceff4; }
 #shopglut-root .sg-tabs a { padding: 6px 16px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--sg-text); }
-#shopglut-root .sg-tabs a.active { background: #fff; color: var(--sg-accent); box-shadow: 0 1px 3px rgba(27,21,48,.1); }
+#shopglut-root .sg-tabs a.active { background: #fff; color: var(--sg-accent); box-shadow: 0 1px 3px rgba(26,26,46,.1); }
+
+#shopglut-root a.sg-pro-link, .sg-panel-wrap a.sg-pro-link { display: inline-flex; align-items: center; gap: 6px; padding: 7px 16px; border-radius: 10px; background: var(--sg-navy); color: #fff; font-size: 13px; font-weight: 600; }
+#shopglut-root a.sg-pro-link:hover, .sg-panel-wrap a.sg-pro-link:hover { opacity: .9; color: #fff; }
+.sg-pro-link svg { color: #fbbf24; }
+.sg-panel-wrap a.sg-pro-link { text-decoration: none; white-space: nowrap; }
 
 /* Hero */
 .sg-hero {
   display: flex; justify-content: space-between; gap: 24px; padding: 32px 36px; border-radius: 18px; margin-bottom: 22px;
-  background: radial-gradient(1200px 400px at 90% -20%, rgba(167,139,250,.35), transparent 60%), linear-gradient(135deg, #1e1638 0%, #2a1d52 60%, #3b2a78 100%);
-  color: #e9e5ff;
+  background: var(--sg-navy);
+  color: #e2e8f0;
 }
 .sg-hero-title { margin: 0 0 8px; color: #fff; font-size: 28px; line-height: 1.25; font-weight: 700; }
-.sg-hero-text { margin: 0; max-width: 680px; font-size: 15px; line-height: 1.6; color: rgba(233,229,255,.85); }
+.sg-hero-text { margin: 0; max-width: 680px; font-size: 15px; line-height: 1.6; color: rgba(226,232,240,.82); }
 .sg-hero-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
 .sg-hero-version { display: flex; align-items: flex-start; gap: 6px; }
-.sg-hero-pro { background: radial-gradient(900px 380px at 85% -10%, rgba(251,191,36,.35), transparent 60%), linear-gradient(135deg, #1e1638 0%, #2a1d52 60%, #3b2a78 100%); }
+.sg-hero-pro { background: var(--sg-navy); }
 .sg-hero-pro .sg-hero-title svg { color: #fbbf24; }
 
 /* Stats */
@@ -68,7 +90,7 @@ body.shopglut-admin-page #wpbody-content > .wrap { margin: 0; }
 .sg-grid-cards { margin-top: 16px; }
 .sg-card { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: var(--sg-radius); background: var(--sg-card); border: 1px solid var(--sg-line); transition: border-color .15s, box-shadow .15s, transform .15s; }
 .sg-card-link { color: inherit; }
-.sg-card-link:hover { border-color: #d6ccfb; box-shadow: 0 8px 24px rgba(76,48,160,.08); transform: translateY(-1px); }
+.sg-card-link:hover { border-color: var(--sg-accent-border); box-shadow: 0 8px 24px rgba(15,23,42,.08); transform: translateY(-1px); }
 .sg-card.is-off { opacity: .72; }
 .sg-card-row { flex-direction: row; align-items: center; gap: 14px; }
 .sg-card-head { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
@@ -79,7 +101,7 @@ body.shopglut-admin-page #wpbody-content > .wrap { margin: 0; }
 .sg-card-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; flex-wrap: wrap; }
 .sg-card-danger { border-color: #fde2e2; }
 .sg-card-danger .sg-card-title svg { color: #dc2626; }
-.sg-module-card.is-on { border-color: #ddd3fd; }
+.sg-module-card.is-on { border-color: var(--sg-accent-border); }
 .sg-tag-pro { margin-inline-start: 2px; }
 .sg-pill-pro { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; background: #fef3c7; color: #92400e; }
 
@@ -93,7 +115,7 @@ body.shopglut-admin-page #wpbody-content > .wrap { margin: 0; }
 .sg-table-card { padding: 6px 0 0; border-radius: var(--sg-radius); background: var(--sg-card); border: 1px solid var(--sg-line); overflow: hidden; }
 .sg-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 18px; border-bottom: 1px solid var(--sg-line); }
 .sg-toolbar-right { display: flex; gap: 10px; align-items: center; }
-.sg-table-card .ant-table-wrapper .ant-table-thead > tr > th { background: #faf9fd; color: var(--sg-muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.sg-table-card .ant-table-wrapper .ant-table-thead > tr > th { background: #f8fafc; color: var(--sg-muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 .sg-cell-name { display: flex; flex-direction: column; gap: 2px; }
 #shopglut-root .sg-row-title { font-weight: 600; color: var(--sg-ink); font-size: 14px; }
 #shopglut-root .sg-row-title:hover { color: var(--sg-accent); }
@@ -106,17 +128,9 @@ body.shopglut-admin-page #wpbody-content > .wrap { margin: 0; }
 .sg-icon-actions { display: inline-flex; gap: 2px; color: var(--sg-muted); }
 
 /* Template picker */
-.sg-template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; max-height: 60vh; overflow: auto; padding: 2px; }
-.sg-template { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 2px solid var(--sg-line); border-radius: 12px; background: #fff; cursor: pointer; text-align: left; transition: border-color .15s, box-shadow .15s; }
-.sg-template:hover { border-color: #c9bbfb; }
-.sg-template.is-picked { border-color: var(--sg-accent); box-shadow: 0 0 0 3px rgba(124,58,237,.15); }
-.sg-template.is-locked { cursor: not-allowed; opacity: .7; }
-.sg-template-thumb { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; background: #f6f5fb; }
-.sg-template-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
-.sg-template-ph { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 100%; color: #b4aed0; font-size: 22px; }
-.sg-template-ph span { font-size: 13px; font-weight: 600; color: #8a84a8; }
+.sg-template-ph { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 100%; color: #cbd5e1; font-size: 22px; }
+.sg-template-ph span { font-size: 13px; font-weight: 600; color: #94a3b8; }
 .sg-template-badge { position: absolute; top: 6px; right: 6px; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; background: #fbbf24; color: #3b2a00; font-size: 11px; font-weight: 700; }
-.sg-template-name { font-size: 13px; font-weight: 600; color: var(--sg-ink); padding: 0 2px 2px; }
 .sg-pro-note { margin-top: 14px; padding: 10px 14px; border-radius: 10px; background: #fffbeb; color: #92400e; font-size: 13px; }
 .sg-pro-note svg { color: #f59e0b; }
 
@@ -134,10 +148,17 @@ body.shopglut-admin-page #wpbody-content > .wrap { margin: 0; }
 .sg-panel-page { min-height: 100vh; background: var(--sg-bg); }
 .sg-panel-page .sg-root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; color: var(--sg-text); }
 .sg-panel-page .sg-module-head { margin-bottom: 0; }
+.sg-module-head > .sg-module-side { margin-left: auto; }
+.sg-body-tight:empty { display: none; }
 .sg-panel-wrap { max-width: 1320px; margin: 0 auto; padding: 22px 28px 64px; }
 .sg-panel-wrap .agf-wrap { margin: 0; }
 /* AppGlut offsets its sticky header and sidebar by --agf-admin-bar: ours is the ShopGlut header (60px), plus the layout bar in the editor. */
-.sg-panel-wrap .agf-app { --agf-accent: #7c3aed; --agf-admin-bar: 60px; }
+.sg-panel-wrap .agf-app { --agf-accent: var(--sg-accent); --agf-admin-bar: 60px; }
+/* Panel header and section menu scroll with the page (not sticky); only the ShopGlut header stays on top. */
+.sg-panel-wrap .agf-header, .sg-panel-wrap .agf-header.agf-scrolled { position: static; box-shadow: none; }
+.sg-panel-wrap .agf-mode-options .agf-nav-inner { position: static; top: auto; max-height: none; overflow: visible; }
+/* AppGlut draws its logo tile with a gradient: keep it flat, like the rest of ShopGlut. */
+.sg-panel-wrap .agf-logo-tile { background: var(--agf-accent); }
 .sg-panel-page.is-layout .sg-panel-wrap .agf-app { --agf-admin-bar: 113px; }
 .sg-layout-bar {
   position: sticky; top: 60px; z-index: 90; display: flex; align-items: center; gap: 14px;
@@ -158,3 +179,110 @@ body.shopglut-admin-page #wpbody-content > .wrap { margin: 0; }
   .sg-layout-bar { flex-wrap: wrap; padding: 10px 14px; }
   .sg-row-actions { opacity: 1; }
 }
+
+/* Dashboard: Woo Themes */
+.sg-woo-types { display: flex; flex-wrap: wrap; gap: 6px; }
+#shopglut-root .sg-woo-types a { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border: 1px solid var(--sg-line); border-radius: 999px; font-size: 12px; color: var(--sg-text); }
+#shopglut-root .sg-woo-types a:hover { border-color: var(--sg-accent-border); color: var(--sg-accent); }
+.sg-woo-types span { font-size: 11px; font-weight: 600; color: var(--sg-muted); }
+.sg-woo-note { margin: 10px 0 0; }
+
+/* Page design gallery on a builder's list. */
+.sg-designs{margin-bottom:24px}
+.sg-designs-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.sg-designs-head h2{margin:0;font-size:18px}.sg-designs-head p{margin:2px 0 0}
+.sg-designs-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:14px}.sg-designs-more{display:flex;justify-content:center;margin-top:18px}
+.sg-design-thumb .sg-page-thumb{position:absolute;inset:0;overflow:hidden}.sg-design-thumb .sg-page-thumb iframe{width:1280px;height:1200px;border:0;transform-origin:0 0;pointer-events:none}
+.sg-design-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;margin:0;padding:0;list-style:none}
+.sg-design-card{display:flex;flex-direction:column;gap:4px;margin:0;padding:10px;background:#fff;border:1px solid #e5e7eb;border-radius:10px}
+.sg-design-grid.is-wide{grid-template-columns:repeat(3,minmax(0,1fr))}.sg-design-grid.is-wide .sg-design-thumb{aspect-ratio:16/9}@media(max-width:1100px){.sg-design-grid.is-wide{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.sg-design-grid.is-wide{grid-template-columns:1fr}}
+.sg-design-card.is-used{border-color:#16a34a;box-shadow:0 0 0 2px rgba(22,163,74,.25)}
+.sg-design-thumb{position:relative;display:grid;place-items:center;aspect-ratio:16/15;overflow:hidden;border-radius:6px;background:#f3f4f6;margin-bottom:6px}
+.sg-design-thumb img{width:100%;height:100%;object-fit:cover;object-position:top}
+.sg-design-view.ant-btn{width:100%;margin-bottom:8px;flex:none}
+.sg-design-thumb .ant-tag{position:absolute;left:8px;top:8px;margin:0}
+.sg-design-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:auto;padding-top:8px}
+.sg-original-bar{display:flex;align-items:center;gap:12px;font-weight:400}
+.sg-original-title{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
+.sg-original-bar>:not(.sg-original-title){flex:none}
+.sg-original .ant-modal-content{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:0;border-radius:0}
+.sg-original .ant-modal-header{margin:0;padding:8px 56px 8px 16px}
+.sg-original .ant-modal-close{top:8px;inset-inline-end:12px}
+@media(max-width:600px){.sg-original-bar .ant-segmented{display:none}}
+.sg-original .ant-modal-body{display:flex;flex-direction:column;flex:1;min-height:0}
+.sg-original-stage{flex:1;min-height:0;overflow:auto;border-top:1px solid #e5e7eb;background:#f3f4f6;text-align:center}
+.sg-original-stage iframe{display:block;height:100%;margin:0 auto;border:0;background:#fff}
+.sg-original-stage img{max-width:100%;height:auto}
+.sg-pro-groups{overflow-x:auto;margin-bottom:14px;padding-bottom:4px}
+
+/* ── Fields ──────────────────────────────────────────────────────────
+   WordPress styles every input in wp-admin (border, blue ring, min height), also the ones inside the app's
+   own fields, which gave a box in a box. Those are cleared, and a focused field only gets a soft grey border. */
+body.shopglut-admin-page .ant-select input.ant-select-selection-search-input,
+body.shopglut-admin-page .ant-select input.ant-select-selection-search-input:focus,
+body.shopglut-admin-page .ant-input-affix-wrapper > input.ant-input,
+body.shopglut-admin-page .ant-input-affix-wrapper > input.ant-input:focus,
+body.shopglut-admin-page .ant-input-number input.ant-input-number-input,
+body.shopglut-admin-page .ant-input-number input.ant-input-number-input:focus { min-height: 0; margin: 0; padding-block: 0; border: 0; border-radius: 0; outline: 0; box-shadow: none; background: transparent; }
+body.shopglut-admin-page .ant-input-number input.ant-input-number-input,
+body.shopglut-admin-page .ant-input-number input.ant-input-number-input:focus { padding-inline: 11px; }
+body.shopglut-admin-page .ant-input-affix-wrapper > input.ant-input { line-height: 22px; height: 22px; }
+
+body.shopglut-admin-page .ant-input:not(.ant-input-affix-wrapper > .ant-input):focus,
+body.shopglut-admin-page .ant-input-affix-wrapper:focus,
+body.shopglut-admin-page .ant-input-affix-wrapper-focused,
+body.shopglut-admin-page .ant-input-number-focused,
+body.shopglut-admin-page .ant-select-focused:not(.ant-select-disabled) .ant-select-selector { border-color: #b6bec9 !important; box-shadow: none !important; outline: 0; }
+body.shopglut-admin-page .ant-input:hover,
+body.shopglut-admin-page .ant-input-affix-wrapper:hover,
+body.shopglut-admin-page .ant-input-number:hover,
+body.shopglut-admin-page .ant-select:not(.ant-select-disabled):hover .ant-select-selector { border-color: #b6bec9 !important; }
+
+/* Plain WordPress fields of the settings and layout editor panels. */
+body.shopglut-admin-page .sg-panel-wrap :is(input[type=text], input[type=search], input[type=number], input[type=url], input[type=email], input[type=password], select, textarea):focus { border-color: #b6bec9; box-shadow: none; outline: 0; }
+
+/* Icons in front of a field, such as the search glass. */
+body.shopglut-admin-page .ant-input-prefix { color: #9ca3af; }
+.sg-type-tabs button:disabled { opacity: .45; cursor: not-allowed; }
+.sg-card-link.is-blocked, .sg-card-link.is-blocked:hover { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; border-color: var(--sg-line); }
+
+/* The Pro features page of one module. */
+.sg-up-hero { text-align: center; color: #fff; border-radius: 22px; padding: 52px 28px; background: #17172f; }
+.sg-up-hero h1 { color: #fff; font-size: 38px; line-height: 1.2; margin: 16px 0 10px; }
+.sg-up-hero p { color: #e5e7ff; font-size: 18px; max-width: 620px; margin: 0 auto 24px; }
+.sg-up-badge { display: inline-flex; gap: 7px; align-items: center; padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fde68a; font-weight: 600; }
+.sg-up-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.sg-up-hero .ant-btn-link { color: #fff; }
+.sg-up .sg-up-buy { background: #fbbf24; border-color: #fbbf24; color: #1f1300; font-weight: 700; box-shadow: 0 8px 22px rgba(251,191,36,.35); }
+.sg-up .sg-up-buy:hover { background: #f59e0b !important; border-color: #f59e0b !important; color: #1f1300 !important; }
+.sg-up-title { text-align: center; font-size: 28px; margin: 40px 0 20px; }
+.sg-up-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.sg-up-card { --tone: #7c3aed; background: #fff; border: 1px solid #ecebf5; border-top: 4px solid var(--tone); border-radius: 16px; padding: 24px; transition: transform .2s, box-shadow .2s; }
+.sg-up-card:hover { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(23,23,47,.1); }
+.sg-up-tone1 { --tone: #e11d48; } .sg-up-tone2 { --tone: #d97706; } .sg-up-tone3 { --tone: #059669; } .sg-up-tone4 { --tone: #2563eb; }
+.sg-up-icon { display: inline-flex; width: 46px; height: 46px; align-items: center; justify-content: center; border-radius: 13px; font-size: 19px; color: #fff; background: var(--tone); }
+/* Icon and title share the first line; everything else spans the card. */
+.sg-up-card { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; row-gap: 0; align-content: start; align-items: center; }
+.sg-up-card p, .sg-up-card ul { grid-column: 1 / -1; align-self: start; }
+.sg-up-card h3 { font-size: 22px; line-height: 1.3; margin: 0; }
+.sg-up-icon { margin-bottom: 14px; }
+.sg-up-card h3 { margin-bottom: 14px; }
+.sg-up-card p { color: #4b5563; font-size: 16px; line-height: 1.6; margin: 0 0 16px; }
+.sg-up-card ul { list-style: none; margin: 0; padding: 14px 0 0; border-top: 1px dashed #e5e7eb; }
+.sg-up-card li { display: flex; gap: 11px; font-size: 16px; line-height: 1.55; color: #1f2937; margin: 0 0 12px; }
+.sg-up-card li svg { color: var(--tone); margin-top: 5px; flex: none; }
+.sg-up-table { width: 100%; max-width: 920px; margin: 0 auto; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid #ecebf5; border-radius: 16px; overflow: hidden; }
+.sg-up-table th, .sg-up-table td { font-size: 16px; padding: 15px 20px; border-bottom: 1px solid #f0eff7; text-align: center; }
+.sg-up-table th:first-child, .sg-up-table td:first-child { text-align: left; }
+.sg-up-table .is-pro { width: 110px; background: #f6f2ff; color: #7c3aed; }
+.sg-up-table .is-no { color: #c4c4d0; }
+.sg-up-final { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-top: 36px; padding: 30px 34px; border-radius: 18px; background: #17172f; }
+.sg-up-final h2 { color: #fff; margin: 0 0 4px; }
+.sg-up-final p { color: #c7c9e8; font-size: 16px; margin: 0; }
+.sg-up-modules { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); margin-top: 24px; }
+.sg-up-modules a { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 20px 12px; background: #fff; border: 2px solid #ecebf5; border-radius: 14px; color: #17172f; }
+.sg-up-modules a:hover, .sg-up-modules a:focus-visible { border-color: #7c3aed; color: #17172f; }
+.sg-up-modules a.is-current { border-color: #7c3aed; background: #f6f2ff; }
+.sg-up-mod-icon { font-size: 22px; color: #7c3aed; }
+.sg-up-mod-name { font-size: 16px; font-weight: 600; line-height: 1.35; }
+.sg-up-mod-count { font-size: 14px; color: #6b7280; }

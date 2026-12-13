@@ -1,22 +1,30 @@
 /* ShopGlut Variation Swatches */
-.sgs { --sgs-size: 32px; --sgs-gap: 8px; --sgs-radius: 50%; --sgs-bg: #fff; --sgs-text: #1f2937; --sgs-border: #d1d5db; --sgs-active: var(--shopglut-accent, #7c3aed); --sgs-bw: 1px; --sgs-px: 12px; --sgs-py: 6px; --sgs-fs: 14px; --sgs-min: 40px; --sgs-hover-bg: var(--sgs-bg); --sgs-hover-border: var(--sgs-active); --sgs-active-bg: var(--sgs-bg); --sgs-active-text: var(--sgs-text); }
+.sgs { --sgs-size: 32px; --sgs-gap: 8px; --sgs-radius: 50%; --sgs-bg: #fff; --sgs-text: #1f2937; --sgs-border: #d1d5db; --sgs-active: var(--shopglut-accent, #7c3aed); --sgs-bw: 1px; --sgs-px: 12px; --sgs-py: 6px; --sgs-fs: 14px; --sgs-min: 40px; --sgs-hover-bg: var(--sgs-bg); --sgs-hover-border: var(--sgs-active); --sgs-hover-text: var(--sgs-text); --sgs-active-bg: var(--sgs-bg); --sgs-active-text: var(--sgs-text); --sgs-h: var(--sgs-size); --sgs-cross: #ef4444; --sgs-tick: #fff; --sgs-tip-bg: #111827; --sgs-tip-color: #fff; --sgs-tip-fs: 12px; --sgs-tip-width: 220px; --sgs-tip-img: 120px; --sgs-align: flex-start; }
 .sgs .sgs-select { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .sgs.sgs-t1 .sgs-select, .sgs.sgs-t1 select { position: static !important; width: auto; height: auto; clip: auto; }
 .sgs-chosen { margin: 0 0 8px; font-size: 14px; }
 .sgs-chosen-label { font-weight: 600; }
-.sgs-items { display: flex; flex-wrap: wrap; gap: var(--sgs-gap); }
-.sgs-item { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 0; font: inherit; font-size: var(--sgs-fs); line-height: 1.2; color: var(--sgs-term-text, var(--sgs-text)); background: var(--sgs-term-bg, var(--sgs-bg)); border: var(--sgs-bw) solid var(--sgs-term-border, var(--sgs-border)); border-radius: var(--sgs-radius); cursor: pointer; transition: border-color .15s, box-shadow .15s, opacity .15s, background .15s; }
+.sgs-items { display: flex; flex-wrap: wrap; gap: var(--sgs-gap); justify-content: var(--sgs-align); }
+.sgs-rows .sgs-items { display: grid; grid-template-columns: repeat(var(--sgs-per-row, 6), max-content); justify-content: var(--sgs-align); }
+.sgs-button.sgs-stretch .sgs-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(var(--sgs-min), 72px), 1fr)); }
+.sgs-button.sgs-stretch.sgs-rows .sgs-items { grid-template-columns: repeat(var(--sgs-per-row, 4), minmax(0, 1fr)); }
+/* Two classes, so the button reset of a page design does not remove the swatch look. */
+.sgs .sgs-item { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 0; font: inherit; font-size: var(--sgs-fs); line-height: 1.2; color: var(--sgs-term-text, var(--sgs-text)); background: var(--sgs-term-bg, var(--sgs-bg)); border: var(--sgs-bw) solid var(--sgs-term-border, var(--sgs-border)); border-radius: var(--sgs-radius); cursor: pointer; transition: border-color .15s, box-shadow .15s, opacity .15s, background .15s; }
 .sgs-item:focus-visible { outline: 2px solid var(--sgs-active); outline-offset: 2px; }
 .sgs-item.is-on { border-color: var(--sgs-active); box-shadow: 0 0 0 1px var(--sgs-active); }
 
 /* Buttons / pills / text fallbacks */
 .sgs-button .sgs-item, .sgs-item.is-text { min-width: var(--sgs-min, var(--sgs-size)); min-height: var(--sgs-size); padding: var(--sgs-py) var(--sgs-px); }
-.sgs-t2 .sgs-item:hover { background: var(--sgs-hover-bg); border-color: var(--sgs-hover-border); }
+.sgs-t2 .sgs-item:hover { background: var(--sgs-hover-bg); border-color: var(--sgs-hover-border); color: var(--sgs-hover-text); }
+.sgs-auto .sgs-item:hover { border-color: var(--sgs-hover-border); }
+.sgs-auto.sgs-radio .sgs-item.is-on { color: var(--sgs-active-text); }
 .sgs-t2 .sgs-item.is-on { background: var(--sgs-active-bg); color: var(--sgs-active-text); border-color: var(--sgs-active); box-shadow: none; }
 .sgs-t6 .sgs-item.is-on { background: var(--sgs-active); color: #fff; }
 
 /* Colors and images */
-.sgs-color .sgs-item:not(.is-text), .sgs-image .sgs-item:not(.is-text) { width: var(--sgs-size); height: var(--sgs-size); padding: 3px; }
+.sgs-color .sgs-item:not(.is-text), .sgs-image .sgs-item:not(.is-text) { width: var(--sgs-size); height: var(--sgs-h); padding: 3px; }
+/* The name written inside a colour swatch. */
+.sgs-color .sgs-item .sgs-swatch ~ .sgs-text { position: absolute; inset: 3px; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: min(var(--sgs-fs), 11px); font-weight: 700; color: #fff; text-shadow: 0 0 3px rgba(0,0,0,.85); pointer-events: none; }
 .sgs-swatch { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
 .sgs-color-label .sgs-item, .sgs-image-label .sgs-item { padding: 4px 12px 4px 4px; border-radius: 999px; }
 .sgs-color-label .sgs-swatch, .sgs-image-label .sgs-swatch { width: var(--sgs-size); height: var(--sgs-size); flex: none; border-radius: 50%; }
@@ -33,17 +41,66 @@
 .sgs-underline .sgs-item { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 4px; box-shadow: none !important; }
 .sgs-underline .sgs-item.is-on { border-bottom-color: var(--sgs-active); color: var(--sgs-active); font-weight: 700; }
 
-/* Unavailable combinations */
+/* Unavailable combinations and out of stock choices */
 .sgs-un-blur .sgs-item.is-unavailable { opacity: .35; }
 .sgs-un-hide .sgs-item.is-unavailable { display: none; }
+.sgs-un-gray .sgs-item.is-unavailable { filter: grayscale(1); opacity: .5; }
 .sgs-un-cross .sgs-item.is-unavailable { opacity: .45; }
-.sgs-un-cross .sgs-item.is-unavailable::after { content: ""; position: absolute; left: 10%; right: 10%; top: 50%; border-top: 2px solid #ef4444; transform: rotate(-35deg); pointer-events: none; }
+.sgs-un-blur-cross .sgs-item.is-unavailable > .sgs-swatch, .sgs-un-blur-cross .sgs-item.is-unavailable > .sgs-text, .sgs-un-blur-cross .sgs-item.is-unavailable > .sgs-dot { filter: blur(1.2px); opacity: .55; }
+.sgs-un-cross .sgs-item.is-unavailable::after, .sgs-un-blur-cross .sgs-item.is-unavailable::after { content: ""; position: absolute; left: 10%; right: 10%; top: 50%; bottom: auto; width: auto; height: 0; border: 0; border-top: 2px solid var(--sgs-cross); background: none; box-shadow: none; transform: rotate(-35deg); pointer-events: none; }
+.sgs-oos-blur .sgs-item.is-oos { opacity: .35; }
+.sgs-oos-hide .sgs-item.is-oos { display: none; }
+.sgs-oos-gray .sgs-item.is-oos { filter: grayscale(1); opacity: .5; }
+.sgs-oos-cross .sgs-item.is-oos { opacity: .45; }
+.sgs-oos-blur-cross .sgs-item.is-oos > .sgs-swatch, .sgs-oos-blur-cross .sgs-item.is-oos > .sgs-text, .sgs-oos-blur-cross .sgs-item.is-oos > .sgs-dot { filter: blur(1.2px); opacity: .55; }
+.sgs-oos-cross .sgs-item.is-oos::after, .sgs-oos-blur-cross .sgs-item.is-oos::after { content: ""; position: absolute; left: 10%; right: 10%; top: 50%; bottom: auto; width: auto; height: 0; border: 0; border-top: 2px solid var(--sgs-cross); background: none; box-shadow: none; transform: rotate(-35deg); pointer-events: none; }
+
+/* A tick on the selected swatch */
+.sgs-tick .sgs-item.is-on::after { content: "\2713"; position: absolute; top: -7px; right: -7px; left: auto; width: 16px; height: 16px; border-radius: 50%; background: var(--sgs-active); color: var(--sgs-tick); font-size: 11px; line-height: 16px; text-align: center; transform: none; border: 0; pointer-events: none; }
 
 /* Tooltip */
-.sgs-item[data-tip]:hover::before { content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); padding: 4px 8px; border-radius: 6px; background: #111827; color: #fff; font-size: 12px; white-space: nowrap; z-index: 5; pointer-events: none; }
-.sgs-button .sgs-item[data-tip]:hover::before, .sgs-radio .sgs-item[data-tip]:hover::before, .sgs-underline .sgs-item[data-tip]:hover::before, .sgs-color-label .sgs-item[data-tip]:hover::before, .sgs-image-label .sgs-item[data-tip]:hover::before { display: none; }
+.sgs-tip { position: absolute; z-index: 20; display: none; box-sizing: border-box; width: max-content; max-width: var(--sgs-tip-width); padding: 5px 8px; border-radius: 6px; background: var(--sgs-tip-bg); color: var(--sgs-tip-color); font-size: var(--sgs-tip-fs); font-weight: 400; line-height: 1.35; text-align: center; text-transform: none; letter-spacing: 0; white-space: normal; pointer-events: none; }
+.sgs-tip img { display: block; width: var(--sgs-tip-img); max-width: 100%; height: auto; margin: 0 auto 4px; border-radius: 4px; filter: none; opacity: 1; }
+.sgs-item:hover > .sgs-tip, .sgs-item:focus-visible > .sgs-tip { display: block; }
+.sgs-tip-top .sgs-tip { bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); }
+.sgs-tip-bottom .sgs-tip { top: calc(100% + 8px); left: 50%; transform: translateX(-50%); }
+.sgs-tip-left .sgs-tip { right: calc(100% + 8px); top: 50%; transform: translateY(-50%); }
+.sgs-tip-right .sgs-tip { left: calc(100% + 8px); top: 50%; transform: translateY(-50%); }
+
+/* Display only (details tab, products without variations, shortcode) */
+.sgs-display .sgs-item.sgs-static { cursor: default; }
+.sgs-display a.sgs-link { text-decoration: none; display: inline-flex; }
+.sgs-display a.sgs-link .sgs-item { cursor: pointer; }
+.sgs-simple { margin: 0 0 14px; }
+.sgs-simple .sgs-chosen-label { display: block; margin-bottom: 6px; font-size: 14px; }
+
+/* Fade in once ready; shows after two seconds even if the script never runs. */
+.sgs-preload .sgs-items { animation: sgs-show .2s 2s forwards; opacity: 0; }
+@keyframes sgs-show { to { opacity: 1; } }
+
+/* Plain dropdowns on phones */
+@media (max-width: 767px) {
+	.sgs.sgs-nomobile .sgs-items, .sgs.sgs-nomobile .sgs-chosen { display: none; }
+	.sgs.sgs-nomobile .sgs-select { position: static !important; width: auto; height: auto; overflow: visible; clip: auto; }
+}
+
+/* Variation form layouts */
+.variations_form.sgs-form-stacked table.variations tr, .variations_form.sgs-form-stacked table.variations th, .variations_form.sgs-form-stacked table.variations td { display: block; width: 100%; text-align: left; }
+.variations_form.sgs-form-inline table.variations tr { display: flex; align-items: center; gap: 14px; }
+.variations_form.sgs-form-inline table.variations td, .variations_form.sgs-form-inline table.variations th { width: auto; }
+.variations_form.sgs-form-nolabel table.variations th.label { display: none; }
+.variations_form.sgs-form-noclear .reset_variations { display: none !important; }
+.variations_form.sgs-form-priced .woocommerce-variation-price { display: none; }
+.sgs.sgs-label-inline { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sgs.sgs-label-inline .sgs-chosen { margin: 0; }
 
 /* The theme's variations table */
 .variations .sgs { position: relative; }
 .variations td.value .reset_variations { margin-top: 8px; display: inline-block; }
 .sgs-label-value { font-weight: 400; }
+
+/* The name of a colour or image swatch, for screen readers. Not every theme (and no admin preview) hides it. */
+.sgs .screen-reader-text { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Wide row looks: a straight strike-through, not a slanted line that leaves the row. */
+.sgs-radio .sgs-item.is-unavailable::after, .sgs-radio .sgs-item.is-oos::after { transform: none; left: 0; right: 0; }

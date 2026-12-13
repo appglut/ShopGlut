@@ -31,44 +31,25 @@ class ShopGlut_Module_Cart_Page extends ShopGlut_Module {
 			'title'        => __( 'Cart Page Builder', 'shopglut' ),
 			'description'  => __( 'Custom cart page: product table, quantity controls, coupon box, order summary and trust badges.', 'shopglut' ),
 			'icon'         => 'faCartShopping',
-			'category'     => 'cart',
+			'category'     => 'builders',
 			'order'        => 30,
 			'layouts'      => true,
 			'layout_label' => __( 'Layout', 'shopglut' ),
 			'features'     => array(
-				__( '3 free cart templates', 'shopglut' ),
+				__( 'Ready cart page designs', 'shopglut' ),
 				__( 'Product table, +/- quantity, discount code and summary styling', 'shopglut' ),
 				__( 'Security badges and continue-shopping link', 'shopglut' ),
 			),
 			'pro_features' => array(
-				__( '2 Pro cart templates', 'shopglut' ),
+				__( 'Pro cart page designs', 'shopglut' ),
 				__( 'Free shipping progress bar and cart upsells', 'shopglut' ),
 			),
 		);
 	}
 
 	/**
-	 * Templates.
-	 *
-	 * @return array
-	 */
-	public function templates() {
-		return $this->numbered_templates( 5, 3, $this->url . 'images/cart-page-%s.jpg' );
-	}
-
-	/**
-	 * Layout options.
-	 *
-	 * @param string $template Template ID.
-	 * @param array  $layout   Layout row.
-	 * @return array
-	 */
-	public function layout_sections( $template, $layout ) {
-		return $this->template_sections( $template, $layout );
-	}
-
-	/**
-	 * Front end: the active layout replaces the cart; [shopglut_cart] shortcode; AJAX cart actions.
+	 * [shopglut_cart] was drawn by the cart templates that are gone: pages that still hold it show
+	 * WooCommerce's cart.
 	 *
 	 * @return void
 	 */
@@ -76,8 +57,23 @@ class ShopGlut_Module_Cart_Page extends ShopGlut_Module {
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			return;
 		}
-		require_once $this->dir . 'frontend/class-shopglut-cart-page.php';
-		$GLOBALS['shopglut_cart_page'] = new ShopGlut_Cart_Page( $this->dir, $this->url );
+		foreach ( array( 'shopglut_cart', 'cartpageglut_cart_page' ) as $tag ) {
+			add_shortcode(
+				$tag,
+				static function () {
+					return do_shortcode( '[woocommerce_cart]' );
+				}
+			);
+		}
+	}
+
+	/**
+	 * The layout of the cart page being shown.
+	 *
+	 * @return array|null
+	 */
+	public function current_layout() {
+		return ( function_exists( 'is_cart' ) && is_cart() ) ? shopglut_get_active_layout( 'cart-page' ) : null;
 	}
 }
 

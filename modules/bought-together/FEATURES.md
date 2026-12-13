@@ -1,5 +1,7 @@
 # Frequently Bought Together: Feature Spec
 
+> Old plan. What is built now is listed in `shopglut-bought-together-features.md`.
+
 - **ID**: `bought-together` · **Plugin**: ShopGlut · **Code**: `modules/bought-together/module.php`
 - **Benchmarked against**: WPC Frequently Bought Together (10k), YITH Frequently Bought Together, Merchant (bundle module)
 

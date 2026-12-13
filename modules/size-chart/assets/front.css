@@ -1,0 +1,71 @@
+.sg-size-link{margin:0 0 12px}
+.sg-size-link .sg-size-open{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.sg-size-link .is-link{background:none;border:0;padding:0;color:inherit;text-decoration:underline}
+.sg-size-link .is-button{border:1px solid currentColor;background:transparent;color:inherit;border-radius:6px;padding:8px 16px}
+dialog.sg-size-dialog{box-sizing:border-box;position:fixed;inset:0;margin:auto;height:fit-content;max-width:720px;width:92vw;max-height:88vh;overflow:auto;border:0;border-radius:12px;padding:20px;background:#fff;color:#1d2327}
+dialog.sg-size-dialog::backdrop{background:var(--sgsc-overlay,rgba(0,0,0,.45))}
+dialog.sg-size-dialog[open].fx-fade{animation:sgsc-fade .25s}
+dialog.sg-size-dialog[open].fx-zoom{animation:sgsc-zoom .25s}
+dialog.sg-size-dialog[open].fx-slide{animation:sgsc-slide .25s}
+@keyframes sgsc-fade{from{opacity:0}}
+@keyframes sgsc-zoom{from{opacity:0;transform:scale(.85)}}
+@keyframes sgsc-slide{from{opacity:0;transform:translateY(40px)}}
+@media(prefers-reduced-motion:reduce){dialog.sg-size-dialog[open]{animation:none!important}}
+.sg-size-link .is-link,.sg-size-link .is-button{color:var(--sgsc-link-color,inherit)}
+.sg-size-link .is-button{background:var(--sgsc-button-bg,transparent)}
+.sg-size-link.is-floating{position:fixed;right:0;z-index:999;margin:0}
+.sg-size-link.is-floating.is-left{right:auto;left:0}
+.sg-size-link.is-floating .is-button{background:var(--sgsc-button-bg,#1d2327);color:var(--sgsc-link-color,#fff);border:0;border-radius:6px 0 0 6px}
+.sg-size-link.is-floating.is-left .is-button{border-radius:0 6px 6px 0}
+.sg-size-brand{font-weight:600;margin:0 0 8px}
+.sg-size-subtitle{margin:14px 0 6px}
+.sg-size-systems{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;margin:0 0 8px}
+.sg-size-systems button{border:1px solid rgba(0,0,0,.2);background:transparent;color:inherit;padding:3px 9px;border-radius:6px;cursor:pointer}
+.sg-size-systems button[aria-pressed=true]{background:#1d2327;color:#fff}
+.sg-size-close{float:right;background:none;border:0;color:inherit;font-size:24px;line-height:1;cursor:pointer;padding:0 4px}
+.sg-size-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 12px}
+.sg-size-tabs button,.sg-size-units button{border:1px solid rgba(0,0,0,.2);background:transparent;color:inherit;padding:5px 12px;border-radius:6px;cursor:pointer}
+.sg-size-tabs button[aria-selected=true],.sg-size-units button[aria-pressed=true]{background:#1d2327;color:#fff}
+.sg-size-units{display:flex;justify-content:flex-end;gap:4px;margin:0 0 8px}
+.sg-size-scroll{overflow-x:auto}
+.sg-size-intro img,.sg-size-image img{max-width:100%;height:auto}
+table.sg-size-table{width:100%;border-collapse:collapse;margin:0;text-align:center}
+table.sg-size-table{font-size:var(--sgsc-font,inherit)}
+table.sg-size-table th,table.sg-size-table td{border:var(--sgsc-border-width,1px) var(--sgsc-border-style,solid) var(--sgsc-border-color,rgba(0,0,0,.12));padding:7px 10px;text-align:center}
+table.sg-size-table thead th{background:var(--sgsc-head-bg,#f3f4f6);color:var(--sgsc-head-color,#1d2327)}
+table.sg-size-table.is-striped tbody tr:nth-child(even) td{background:var(--sgsc-stripe,#f9fafb)}
+table.sg-size-table.is-lines th,table.sg-size-table.is-lines td{border-width:0 0 var(--sgsc-border-width,1px)}
+table.sg-size-table.is-hover tbody tr:hover td,table.sg-size-table.is-hover tbody td.is-col{background:var(--sgsc-hover,#fef3c7)}
+
+.sg-size-title{margin-top:0}
+.sg-size-link .is-link:hover{color:var(--sgsc-link-hover,var(--sgsc-link-color,inherit))}
+.sg-size-link .is-button:hover{color:var(--sgsc-link-hover,var(--sgsc-link-color,inherit));background:var(--sgsc-button-hover,var(--sgsc-button-bg,transparent))}
+.sg-size-link.is-floating .is-button:hover{color:var(--sgsc-link-hover,var(--sgsc-link-color,#fff));background:var(--sgsc-button-hover,var(--sgsc-button-bg,#1d2327))}
+.sg-size-scroll{margin:var(--sgsc-margin,0) 0;max-height:var(--sgsc-max-height,none);overflow:auto;border-radius:var(--sgsc-radius,0)}
+.sg-size-charts[style*="--sgsc-max-height"] .sg-size-scroll thead th{position:sticky;top:0}
+.sg-size-charts[style*="--sgsc-radius"] .sg-size-scroll{outline:1px solid var(--sgsc-border-color,rgba(0,0,0,.12));outline-offset:-1px}
+table.sg-size-table tbody td,table.sg-size-table tbody th{background:var(--sgsc-row-bg,transparent);color:var(--sgsc-row-color,inherit)}
+table.sg-size-table tbody th{border:var(--sgsc-border-width,1px) var(--sgsc-border-style,solid) var(--sgsc-border-color,rgba(0,0,0,.12));padding:7px 10px;font-weight:600}
+table.sg-size-table.is-striped tbody tr:nth-child(even) td,table.sg-size-table.is-striped tbody tr:nth-child(even) th{background:var(--sgsc-stripe,#f9fafb);color:var(--sgsc-stripe-color,var(--sgsc-row-color,inherit))}
+table.sg-size-table.is-lines tbody th{border-width:0 0 var(--sgsc-border-width,1px)}
+table.sg-size-table tbody tr.sg-size-section th{background:var(--sgsc-head-bg,#f3f4f6);color:var(--sgsc-head-color,#1d2327);text-align:left}
+table.sg-size-table.is-hover tbody tr:hover td,table.sg-size-table.is-hover tbody td.is-col{background:var(--sgsc-hover,#fef3c7)}
+.sg-size-side{display:flex;gap:16px;align-items:flex-start}
+.sg-size-side.is-right{flex-direction:row-reverse}
+.sg-size-side>.sg-size-image{flex:0 0 35%}
+.sg-size-main{flex:1;min-width:0}
+@media(max-width:600px){.sg-size-side,.sg-size-side.is-right{flex-direction:column}.sg-size-main{width:100%}}
+.sg-size-credit{margin:10px 0 0;font-size:11px;opacity:.65;text-align:right}
+dialog.sg-size-dialog[open].fx-zoom-out{animation:sgsc-zoom-out .25s}
+dialog.sg-size-dialog[open].fx-slide-down{animation:sgsc-slide-down .25s}
+dialog.sg-size-dialog[open].fx-slide-left{animation:sgsc-slide-left .25s}
+dialog.sg-size-dialog[open].fx-slide-right{animation:sgsc-slide-right .25s}
+dialog.sg-size-dialog[open].fx-flip{animation:sgsc-flip .35s}
+@keyframes sgsc-zoom-out{from{opacity:0;transform:scale(1.15)}}
+@keyframes sgsc-slide-down{from{opacity:0;transform:translateY(-40px)}}
+@keyframes sgsc-slide-left{from{opacity:0;transform:translateX(60px)}}
+@keyframes sgsc-slide-right{from{opacity:0;transform:translateX(-60px)}}
+@keyframes sgsc-flip{from{opacity:0;transform:perspective(900px) rotateX(-25deg)}}
+/* A large picture must not push the table out of the popup's first screen. */
+.sg-size-charts .sg-size-image img{display:block;width:auto;height:auto;max-height:min(320px,34vh);margin:0 auto 12px}
+dialog.sg-size-dialog .sg-size-title{margin:0 0 14px}

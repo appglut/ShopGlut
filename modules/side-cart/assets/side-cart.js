@@ -18,6 +18,10 @@
             this.initCustomTrigger();
             this.initToastContainer();
             this.checkFloatingCartVisibility();
+            this.goalsReached = parseInt($('.sg-sc-goal').first().attr('data-reached'), 10) || 0;
+            if ($('.shopglut-mini-cart-sidebar[data-sg-open]').length) {
+                this.openCart();
+            }
         },
 
         bindEvents: function() {
@@ -60,8 +64,19 @@
             $(document).on('click', '.shopglut-order-summary-toggle', this.toggleOrderSummary.bind(this));
 
             // Cart share
-            $(document).on('click', '.shopglut-cart-share-button', this.toggleShareForm.bind(this));
-            $(document).on('click', '.shopglut-cart-share-send', this.sendCartEmail.bind(this));
+            this.bindShare();
+
+            // A coupon the shop offers: fill it in and apply.
+            $(document).on('click', '.sg-sc-offer', (e) => {
+                const $section = $(e.currentTarget).closest('.shopglut-coupon-content');
+                $section.find('.shopglut-coupon-input').val($(e.currentTarget).data('code'));
+                $section.find('.shopglut-apply-coupon-btn').trigger('click');
+            });
+
+            // Localized numbers arrive as text, and the text "0" counts as true.
+            if (Number(shopglut_side_cart.ajax_product)) {
+                $(document).on('submit', 'form.cart', this.addFromProductPage.bind(this));
+            }
 
             // Continue shopping
             $(document).on('click', '.shopglut-continue-shopping', this.closeCart.bind(this));
@@ -288,7 +303,7 @@
             const cartKey = $button.data('cart-key');
             const $cartItem = $button.closest('.shopglut-cart-item');
 
-            if (!confirm(shopglut_side_cart.i18n.remove_confirm || 'Remove this item from cart?')) {
+            if (Number(shopglut_side_cart.confirm_remove) && !confirm(shopglut_side_cart.i18n.remove_confirm || 'Remove this item from cart?')) {
                 return;
             }
 
@@ -427,7 +442,7 @@
         emptyCart: function(e) {
             e.preventDefault();
 
-            if (!confirm(shopglut_side_cart.i18n.empty_cart_confirm || 'Are you sure you want to empty your cart?')) {
+            if (Number(shopglut_side_cart.confirm_empty) && !confirm(shopglut_side_cart.i18n.empty_cart_confirm || 'Are you sure you want to empty your cart?')) {
                 return;
             }
 
@@ -602,14 +617,13 @@
                         $('.shopglut-cart-footer').html(response.data.footer_html).toggle((response.data.cart_count || 0) > 0);
 
                         // Update cart count badges
-                        const count = response.data.cart_count || 0;
-                        $('.shopglut-floating-cart-badge, .shopglut-menu-cart-count').text(count);
-
-                        if (count === 0) {
-                            $('.shopglut-floating-cart-badge, .shopglut-menu-cart-count').hide();
-                        } else {
-                            $('.shopglut-floating-cart-badge, .shopglut-menu-cart-count').show();
-                        }
+                        const count = response.data.display_count || 0;
+                        $('.shopglut-floating-cart-badge, .shopglut-menu-cart-count').text(count).toggle(count > 0);
+                        $('.shopglut-cart-count').text(count);
+                        $('.sg-sc-menu-total').html(response.data.cart_total || '');
+                        $('.shopglut-menu-cart-item.sg-hide-empty').toggle(count > 0);
+                        this.celebrate();
+                        $(document).trigger('shopglut_side_cart_refreshed', [response.data]);
 
                         // Check floating cart visibility
                         this.checkFloatingCartVisibility();
@@ -633,56 +647,105 @@
             this.showNotification(shopglut_side_cart.i18n.added_to_cart || 'Product added to cart', 'success');
         },
 
-        toggleShareForm: function(e) {
-            e.preventDefault();
-            // This method is no longer needed - using inline JavaScript
-            console.log('Legacy toggleShareForm called - using inline JavaScript instead');
-        },
+        /** The share box: send the cart by email or copy its link. */
+        bindShare: function() {
+            const post = (data) => $.post(shopglut_side_cart.ajax_url, $.extend({ nonce: shopglut_side_cart.nonce }, data));
+            const note = (text) => $('.sg-sc-share-note').text(text || '');
+            const close = () => { $('.sg-sc-share').attr('hidden', true); note(''); };
 
-        sendCartEmail: function(e) {
-            e.preventDefault();
-
-            const $button = $(e.currentTarget);
-            const $form = $button.closest('.shopglut-cart-share-form');
-
-            const senderName = $form.find('input[name="sender_name"]').val();
-            const senderEmail = $form.find('input[name="sender_email"]').val();
-            const recipientEmail = $form.find('input[name="recipient_email"]').val();
-            const message = $form.find('textarea[name="message"]').val();
-
-            if (!senderName || !senderEmail || !recipientEmail) {
-                this.showNotification(shopglut_side_cart.i18n.fill_required || 'Please fill all required fields', 'error');
-                return;
-            }
-
-            $button.prop('disabled', true).text(shopglut_side_cart.i18n.sending || 'Sending...');
-
-            $.ajax({
-                url: shopglut_side_cart.ajax_url,
-                type: 'POST',
-                data: {
-                    action: 'shopglut_sc_send_cart_email',
-                    sender_name: senderName,
-                    sender_email: senderEmail,
-                    recipient_email: recipientEmail,
-                    message: message,
-                    nonce: shopglut_side_cart.nonce
-                },
-                success: (response) => {
-                    if (response.success) {
-                        this.showNotification(shopglut_side_cart.i18n.cart_sent || 'Cart shared successfully!', 'success');
-                        $form.removeClass('active');
-                        $form.find('input, textarea').val('');
-                    } else {
-                        this.showNotification(response.data || 'Failed to send email', 'error');
-                    }
-                    $button.prop('disabled', false).text(shopglut_side_cart.i18n.send_email || 'Send Email');
-                },
-                error: () => {
-                    this.showNotification('Failed to send email', 'error');
-                    $button.prop('disabled', false).text(shopglut_side_cart.i18n.send_email || 'Send Email');
+            $(document).on('click', '.shopglut-cart-share-button', (e) => {
+                e.preventDefault();
+                this.clearAutoClose();
+                $('.sg-sc-share').first().removeAttr('hidden');
+            });
+            $(document).on('click', '.sg-sc-share-close', close);
+            $(document).on('click', '.sg-sc-share', function(e) {
+                if (e.target === this) {
+                    close();
                 }
             });
+            $(document).on('click', '.sg-sc-share-copy', function() {
+                const $button = $(this);
+                post({ action: 'shopglut_sc_generate_share_url' }).done((r) => {
+                    if (!r.success) {
+                        note(r.data && r.data.message);
+                        return;
+                    }
+                    const shown = () => note(r.data.share_url);
+                    if (navigator.clipboard) {
+                        navigator.clipboard.writeText(r.data.share_url).then(() => note($button.data('done')), shown);
+                    } else {
+                        shown();
+                    }
+                });
+            });
+            $(document).on('submit', '.sg-sc-share-box', function(e) {
+                e.preventDefault();
+                const form = this;
+                const $send = $(form).find('.sg-sc-share-send').prop('disabled', true);
+                const data = { action: 'shopglut_sc_send_cart_email' };
+                $(form).serializeArray().forEach((one) => { data[one.name] = one.value; });
+                note(shopglut_side_cart.i18n.sending);
+                post(data)
+                    .done((r) => {
+                        note(r.success ? shopglut_side_cart.i18n.cart_sent : (r.data && r.data.message));
+                        if (r.success) {
+                            form.reset();
+                        }
+                    })
+                    .fail(() => note(shopglut_side_cart.i18n.send_failed))
+                    .always(() => $send.prop('disabled', false));
+            });
+        },
+
+        /**
+         * Add to cart on a product page without leaving it. The whole form is posted to the same address
+         * WooCommerce would use, so variations and fields added by other features go with it.
+         */
+        addFromProductPage: function(e) {
+            const form = e.currentTarget;
+            const button = (e.originalEvent && e.originalEvent.submitter) || form.querySelector('.single_add_to_cart_button');
+            // Grouped and external products, and anything another script already handles, stay as they are.
+            if (e.isDefaultPrevented() || !button || button.classList.contains('disabled') || form.classList.contains('grouped_form') || (form.method || '').toLowerCase() !== 'post') {
+                return;
+            }
+            e.preventDefault();
+            const data = new FormData(form);
+            if (button.name && !data.has(button.name)) {
+                data.append(button.name, button.value);
+            }
+            button.classList.add('loading');
+            fetch(form.getAttribute('action') || window.location.href, { method: 'POST', body: data, credentials: 'same-origin' })
+                .then((response) => response.text())
+                .then((html) => {
+                    const page = new DOMParser().parseFromString(html, 'text/html');
+                    const error = page.querySelector('.woocommerce-error li, .woocommerce-error, .wc-block-components-notice-banner.is-error');
+                    if (error) {
+                        this.showNotification($('<i>').text(error.textContent.trim()).html(), 'error');
+                    } else {
+                        $(document.body).trigger('wc_fragment_refresh');
+                        this.onProductAdded();
+                    }
+                })
+                .catch(() => form.submit())
+                .finally(() => button.classList.remove('loading'));
+        },
+
+        /** A little confetti when the cart reaches another goal. */
+        celebrate: function() {
+            const reached = parseInt($('.sg-sc-goal').first().attr('data-reached'), 10) || 0;
+            const before = this.goalsReached;
+            this.goalsReached = reached;
+            if (!Number(shopglut_side_cart.celebrate) || before === undefined || reached <= before || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                return;
+            }
+            const $box = $('<div class="sg-sc-confetti" aria-hidden="true"></div>');
+            const colours = ['#f43f5e', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7'];
+            for (let i = 0; i < 40; i++) {
+                $('<i></i>').css({ left: Math.random() * 100 + '%', background: colours[i % colours.length], animationDelay: Math.random() * 0.4 + 's' }).appendTo($box);
+            }
+            $('.shopglut-mini-cart-sidebar').append($box);
+            setTimeout(() => $box.remove(), 2200);
         },
 
         initAutoClose: function() {
@@ -779,9 +842,7 @@
 
     // Initialize on document ready
     $(document).ready(function() {
-        console.log('ShopGlut Mini Cart initializing...');
         ShopGlutMiniCart.init();
-        console.log('ShopGlut Mini Cart initialized.');
     });
 
     // Make it globally available

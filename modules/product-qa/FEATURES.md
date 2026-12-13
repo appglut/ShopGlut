@@ -1,29 +1,30 @@
-# Product Q&A: Feature Spec
+# Product Q&A: features
 
-- **ID**: `product-qa` · **Plugin**: ShopGlut · **Code**: `modules/product-qa/module.php`
-- **Benchmarked against**: YITH WooCommerce Questions and Answers, Product Questions & Answers for WooCommerce (Webby), Dokan / Amazon Q&A pattern
+- **ID**: `product-qa` · **Free**: `modules/product-qa/` · **Pro**: `shopglut-pro/modules/product-qa/`
+- Placement rule (3 Dec 2026): offered free by any compared plugin → Free; only sold by them → Pro.
+- Comparison table: `docs/product-qa-competitors.html`
 
-## Built (7 Nov)
-- [x] Questions & Answers tab on product pages
-- [x] Answer from Comments; moderation and spam checks
-- [x] Email to the shop for new questions
-
-## Free: full
-- [ ] Question list with search and "load more"; count in the tab title
-- [ ] Ask form: logged-in only or guests with name + email; honeypot + rate limit
-- [ ] Admin screen "Questions": unanswered first, answer inline, approve / delete
-- [ ] Email to the customer when their question is answered
-- [ ] "Helpful" votes on answers, sorted by votes
-- [ ] "Answered by the store" badge
-- [ ] Question schema (QAPage) when SEOGlut is not active
-- [ ] Shortcode `[shopglut_product_qa id=""]` for custom layouts
+## Free
+Questions in a tab or other places; ask / answer permissions; moderation; buyer and store marks; votes;
+FAQ library (categories, drag order, per-product, starter sets, help page, view counts, helpful votes);
+styles, icons, colours; search; shortcodes `shopglut_product_qa`, `shopglut_faqs`, `shopglut_qa_form`,
+`shopglut_qa_all`; blocks; Elementor widgets; CAPTCHA, consent, honeypot, rate limit; editable emails;
+product edit screen; AI FAQ writing; CSV import / export; backup; FAQPage data.
 
 ## Pro
-- [ ] Verified buyers can answer; "Ask previous buyers" email to customers who bought the product
-- [ ] AI draft answer for the admin from product facts (owner sends)
-- [ ] Question count on shop cards
-- [ ] Import / export questions (CSV)
-- [ ] Report: questions per product, average answer time
+Best answer; publish as FAQ; `shopglut_ask`; past buyers; card counts; branded email; placeholders;
+nested FAQs; groups (`shopglut_faq_group`); shop / category / cart / checkout / course / variation FAQs;
+extra styles; `shopglut_faq_search`; report with searches; form suggestions; AI drafts; spreadsheet import
+with undo.
 
 ## Tests
-- [ ] Guest question with moderation on, answer email received, spam blocked
+PHP script on the local site, 3 Dec: 52 checks passed (mail blocked; CAPTCHA reply and AI faked).
+Not checked: browser (admin screens, front-end scripts, styles), Elementor, course and form plugins, a real
+CAPTCHA or AI provider, cron timing, Excel files saved by Excel.
+
+## Not built
+AJAX load of questions. (Divi module, comments on FAQs, setup wizard, down-votes and custom button
+text were added 10 December.)
+
+10 December: the features of five other plugins that were missing were added. Full list:
+`docs/product-qa-plugins/shopglut-product-qa.md`.

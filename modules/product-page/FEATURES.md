@@ -1,5 +1,8 @@
 # Product Page Builder: Feature Spec
 
+> **2026-11-29:** the numbered templates of this builder were deleted (code, settings and pictures). It uses page
+> designs only. Anything below about numbered templates is history; the feature items are still a wish list.
+
 - **ID**: `product-page`
 - **Type**: builder. Each layout uses one template and applies through Display Rules and priority.
 - **Templates**: Free 1–7, Pro "Pro 1" to "Pro 10" (`shopglut-pro/modules/product-page/`).

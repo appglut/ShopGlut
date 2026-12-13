@@ -14,6 +14,54 @@ defined( 'ABSPATH' ) || exit;
  */
 class ShopGlut_Module_Measurement_Price extends ShopGlut_Module {
 
+	/** Metres in one of each length unit. */
+	const UNITS = array( 'mm' => 0.001, 'cm' => 0.01, 'm' => 1.0, 'in' => 0.0254, 'ft' => 0.3048, 'yd' => 0.9144, 'ac' => 63.614907, 'ha' => 100.0 );
+
+	/** Grams in one of each weight unit. */
+	const WEIGHTS = array( 'g' => 1.0, 'kg' => 1000.0, 't' => 1000000.0, 'oz' => 28.349523, 'lb' => 453.59237, 'ton' => 907184.74 );
+
+	/** Millilitres in one of each liquid unit (US). */
+	const LIQUIDS = array( 'ml' => 1.0, 'l' => 1000.0, 'floz' => 29.57353, 'cup' => 236.588, 'pt' => 473.176, 'qt' => 946.353, 'gal' => 3785.412 );
+
+	/** Measuring modes: the inputs each one asks for, and the power of its unit. */
+	const MODES = array(
+		'area'      => array( array( 'width', 'length' ), 2 ),
+		'length'    => array( array( 'length' ), 1 ),
+		'volume'    => array( array( 'width', 'length', 'height' ), 3 ),
+		'perimeter' => array( array( 'width', 'length' ), 1 ),
+		'walls'     => array( array( 'width', 'length', 'height' ), 2 ),
+		'amount'    => array( array( 'amount' ), 2 ),
+		'weight'    => array( array( 'amount' ), 1 ),
+		'liquid'    => array( array( 'amount' ), 1 ),
+	);
+
+	/** Units a mode is typed and priced in. */
+	public static function units( $mode ) {
+		return 'weight' === $mode ? self::WEIGHTS : ( 'liquid' === $mode ? self::LIQUIDS : self::UNITS );
+	}
+
+	/** Unit as shown: "m²", "ft", "kg". */
+	public static function unit_label( $unit, $mode ) {
+		return self::unit_name( $unit . ( in_array( $unit, array( 'ha', 'ac' ), true ) ? '' : self::sup( $mode ) ) );
+	}
+
+	/** The shop's own word for a unit as shown ("m = metre", "m² = sq. metre" lines), or the unit itself. */
+	public static function unit_name( $unit ) {
+		foreach ( preg_split( '/\r?\n/', (string) shopglut_get_module_setting( 'measurement-price', 'unit_names', '' ) ) as $line ) {
+			$part = array_map( 'trim', explode( '=', $line, 2 ) );
+			if ( 2 === count( $part ) && $part[0] === $unit && '' !== $part[1] ) {
+				return $part[1];
+			}
+		}
+		return $unit;
+	}
+
+	/** "²" or "³" for the mode. */
+	public static function sup( $mode ) {
+		$power = self::MODES[ $mode ][1] ?? 1;
+		return 2 === $power ? '²' : ( 3 === $power ? '³' : '' );
+	}
+
 	public function id() {
 		return 'measurement-price';
 	}
@@ -26,12 +74,18 @@ class ShopGlut_Module_Measurement_Price extends ShopGlut_Module {
 			'category'    => 'product',
 			'order'       => 82,
 			'features'    => array(
-				__( 'Area (width × length) or length', 'shopglut' ),
-				__( 'Price per m², ft², m or ft, with a minimum', 'shopglut' ),
+				__( 'Area, length, volume, weight, liquid, room edge or walls', 'shopglut' ),
+				__( 'Price per unit, quantity tiers, size price table or your own formula', 'shopglut' ),
+				__( 'Paid extras, ready sizes, variable products', 'shopglut' ),
+				__( 'Type in mm to yards and price per another unit; size limits, waste and whole packs', 'shopglut' ),
 				__( 'Live price on the product page', 'shopglut' ),
 				__( 'Size saved on the order line', 'shopglut' ),
 			),
 		);
+	}
+
+	public function settings_sections() {
+		return $this->schema( $this->dir . 'settings/options.php', 'options' );
 	}
 
 	public function boot() {
@@ -49,77 +103,817 @@ class ShopGlut_Module_Measurement_Price extends ShopGlut_Module {
 		add_filter( 'woocommerce_get_price_html', array( $this, 'price_html' ), 20, 2 );
 		add_filter( 'woocommerce_product_add_to_cart_url', array( $this, 'loop_url' ), 20, 2 );
 		add_filter( 'woocommerce_product_supports', array( $this, 'no_ajax' ), 20, 3 );
+		add_filter( 'woocommerce_quantity_input_args', array( $this, 'quantity_args' ), 20, 2 );
+		add_filter( 'woocommerce_available_variation', array( $this, 'variation_data' ), 20, 3 );
+		add_action( 'woocommerce_variation_options_pricing', array( $this, 'variation_field' ), 20, 3 );
+		add_action( 'woocommerce_save_product_variation', array( $this, 'save_variation' ), 20, 2 );
+		add_filter( 'manage_edit-product_columns', array( $this, 'column' ), 20 );
+		add_action( 'manage_product_posts_custom_column', array( $this, 'column_text' ), 20, 2 );
+		add_shortcode( 'shopglut_measure_calculator', array( $this, 'shortcode' ) );
+		add_action( 'woocommerce_add_to_cart', array( $this, 'replace_edited' ), 20, 4 );
+		add_filter( 'woocommerce_cart_item_name', array( $this, 'edit_link' ), 20, 3 );
+		add_action( 'woocommerce_product_bulk_edit_end', array( $this, 'bulk_fields' ) );
+		add_action( 'woocommerce_product_bulk_edit_save', array( $this, 'bulk_save' ) );
+		require_once __DIR__ . '/class-more.php';
+		new ShopGlut_Measure_More( $this );
 	}
 
 	public function mode( $p ) {
-		$m = $p instanceof WC_Product && $p->is_type( 'simple' ) ? (string) $p->get_meta( '_sg_measure' ) : '';
-		return in_array( $m, array( 'area', 'length' ), true ) ? $m : '';
+		if ( $p instanceof WC_Product && $p->is_type( 'variation' ) ) {
+			$p = wc_get_product( $p->get_parent_id() );
+		}
+		$m = $p instanceof WC_Product && ( $p->is_type( 'simple' ) || $p->is_type( 'variable' ) ) ? (string) $p->get_meta( '_sg_measure' ) : '';
+		return isset( self::MODES[ $m ] ) ? $m : '';
 	}
 
+	/** The unit the customer types in. */
 	private function unit( $p ) {
 		$u = (string) $p->get_meta( '_sg_measure_unit' );
-		return in_array( $u, array( 'm', 'ft', 'cm', 'in' ), true ) ? $u : 'm';
+		$units = self::units( $this->mode( $p ) );
+		return isset( $units[ $u ] ) ? $u : (string) array_keys( $units )[ 'liquid' === $this->mode( $p ) || 'weight' === $this->mode( $p ) ? 1 : 2 ];
+	}
+
+	/** The unit the product's price is for. Empty (products set up earlier): the unit the customer types in. */
+	private function price_unit( $p ) {
+		$u = (string) $p->get_meta( '_sg_measure_price_unit' );
+		return isset( self::units( $this->mode( $p ) )[ $u ] ) ? $u : $this->unit( $p );
+	}
+
+	/** Calculator settings of a product. */
+	public function config( $p ) {
+		$n = static function ( $key ) use ( $p ) {
+			return max( 0, (float) $p->get_meta( $key ) );
+		};
+		return array(
+			'mode'       => $this->mode( $p ),
+			'unit'       => $this->unit( $p ),
+			'price_unit' => $this->price_unit( $p ),
+			'min'        => $n( '_sg_measure_min' ),
+			'dim_min'    => $n( '_sg_measure_dim_min' ),
+			'dim_max'    => $n( '_sg_measure_dim_max' ),
+			// An empty box takes the shop's own waste figure; 0 means none for this product.
+			'waste'      => min( 100, '' === (string) $p->get_meta( '_sg_measure_waste' ) ? max( 0, (float) $this->text( 'default_waste', 0 ) ) : $n( '_sg_measure_waste' ) ),
+			'graduated'  => 'yes' === $p->get_meta( '_sg_measure_graduated' ),
+			'ftin'       => 'yes' === $p->get_meta( '_sg_measure_ftin' ) && 'ft' === $this->unit( $p ),
+			'fixed'      => array_filter( array( 'width' => $n( '_sg_measure_fixed_width' ), 'length' => $n( '_sg_measure_fixed_length' ), 'height' => $n( '_sg_measure_fixed_height' ) ) ),
+			'fields'     => self::fields_of( $p->get_meta( '_sg_measure_fields' ) ),
+			'pack'       => $n( '_sg_measure_pack' ),
+			'step'       => $n( '_sg_measure_step' ),
+			'waste_ask'  => 'yes' === $p->get_meta( '_sg_measure_waste_ask' ),
+			'pack_name'  => (string) $p->get_meta( '_sg_measure_pack_name' ),
+			'min_price'  => $n( '_sg_measure_min_price' ),
+			'formula'    => trim( (string) $p->get_meta( '_sg_measure_formula' ) ),
+			'matrix'     => self::matrix( $p->get_meta( '_sg_measure_matrix' ) ),
+			'tiers'      => self::tiers( $p->get_meta( '_sg_measure_bands' ) ),
+			'extras'     => self::extras( $p->get_meta( '_sg_measure_extras' ) ),
+			'sizes'      => self::sizes( $p->get_meta( '_sg_measure_sizes' ) ),
+			'per_pack'   => 'yes' === $p->get_meta( '_sg_measure_per_pack' ) && $n( '_sg_measure_pack' ) > 0,
+			/** Own limits per size: name => array( min, max ). */
+			'limits'     => (array) apply_filters( 'shopglut_measure_limits', array(), $p ),
+		);
+	}
+
+	/** "100x200 = 45" lines: up to this width and length, this price. */
+	public static function matrix( $text ) {
+		preg_match_all( '/^\s*(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)\s*=\s*(\d+(?:\.\d+)?)\s*$/mu', (string) $text, $m, PREG_SET_ORDER );
+		return array_map( static function ( $x ) {
+			return array( (float) $x[1], (float) $x[2], (float) $x[3] );
+		}, $m );
+	}
+
+	/** "20 = 5" lines: from this amount, this percent off. */
+	public static function tiers( $text ) {
+		preg_match_all( '/^\s*(\d+(?:\.\d+)?)\s*=\s*(\d+(?:\.\d+)?)\s*%?\s*$/m', (string) $text, $m, PREG_SET_ORDER );
+		$out = array_map( static function ( $x ) {
+			return array( (float) $x[1], min( 90.0, (float) $x[2] ) );
+		}, $m );
+		sort( $out );
+		return $out;
+	}
+
+	/** "Gift wrap = 3" is a tick box; "Edge: Plain = 0, Bound = 8" is a list. */
+	public static function extras( $text ) {
+		$out = array();
+		foreach ( preg_split( '/\r?\n/', (string) $text ) as $line ) {
+			$list    = (bool) preg_match( '/^([^:=]+):(.+)$/', $line, $g );
+			$choices = array();
+			foreach ( $list ? explode( ',', $g[2] ) : array( $line ) as $part ) {
+				if ( preg_match( '/^\s*(.+?)\s*=\s*(\d+(?:\.\d+)?)\s*$/', $part, $c ) ) {
+					$choices[] = array( $c[1], (float) $c[2] );
+				}
+			}
+			if ( $choices ) {
+				$out[] = array( 'label' => $list ? trim( $g[1] ) : $choices[0][0], 'list' => $list, 'choices' => $choices );
+			}
+		}
+		return $out;
+	}
+
+	/** "panels | Number of panels | 1" is a number usable in the formula; "text | Engraving" is a note. */
+	public static function fields_of( $text ) {
+		$out = array();
+		foreach ( preg_split( '/\r?\n/', (string) $text ) as $line ) {
+			$part = array_map( 'trim', explode( '|', $line ) );
+			$name = strtolower( $part[0] );
+			if ( count( $part ) < 2 || '' === $part[1] || ! preg_match( '/^[a-z_]{1,20}$/', $name ) || in_array( $name, array( 'width', 'length', 'height', 'amount', 'packs', 'price', 'round', 'ceil', 'floor', 'abs', 'min', 'max', 'if' ), true ) ) {
+				continue;
+			}
+			$out[] = array( 'name' => 'text' === $name ? 'text_' . count( $out ) : $name, 'label' => $part[1], 'text' => 'text' === $name, 'default' => (float) ( $part[2] ?? 0 ) );
+		}
+		return $out;
+	}
+
+	/** Price for the amount by the tiers: the reached discount for all of it, or each slice at its own. */
+	public static function after_tiers( $price, $amount, $tiers, $graduated ) {
+		if ( ! $tiers || $amount <= 0 ) {
+			return $price;
+		}
+		if ( ! $graduated ) {
+			$off = 0;
+			foreach ( $tiers as $tier ) {
+				$off = $amount >= $tier[0] ? $tier[1] : $off;
+			}
+			return $price * ( 100 - $off ) / 100;
+		}
+		$from = 0;
+		$off  = 0;
+		$sum  = 0;
+		foreach ( $tiers as $tier ) {
+			if ( $amount <= $tier[0] ) {
+				break;
+			}
+			$sum += ( $tier[0] - $from ) * ( 100 - $off ) / 100;
+			$from = $tier[0];
+			$off  = $tier[1];
+		}
+		$sum += ( $amount - $from ) * ( 100 - $off ) / 100;
+		return $price * $sum / $amount;
+	}
+
+	/** "Door = 90x200" lines. */
+	public static function sizes( $text ) {
+		preg_match_all( '/^\s*([^=\r\n]+?)\s*=\s*([\d.]+(?:\s*[x×]\s*[\d.]+){0,2})\s*$/mu', (string) $text, $m, PREG_SET_ORDER );
+		return array_map( static function ( $x ) {
+			return array( $x[1], array_map( 'floatval', preg_split( '/\s*[x×]\s*/u', $x[2] ) ) );
+		}, $m );
+	}
+
+	/**
+	 * Own price formula: numbers, + - * / ( ), the variables given, and round ceil floor abs min max.
+	 * Parsed here; nothing is ever evaluated as code.
+	 *
+	 * @return float|null Null when the formula is wrong.
+	 */
+	public static function formula( $formula, $vars ) {
+		if ( strlen( $formula ) > 500 || ! preg_match_all( '/\d+(?:\.\d+)?|[a-z_]+|<=|>=|==|!=|[-+*\/(),<>]|\S/', strtolower( $formula ), $m ) ) {
+			return null;
+		}
+		$t = $m[0];
+		$i = 0;
+		try {
+			$out = self::compare( $t, $i, $vars, 0 );
+		} catch ( \UnexpectedValueException $e ) {
+			return null;
+		}
+		return $i === count( $t ) && is_finite( $out ) ? (float) $out : null;
+	}
+
+	/** "width > 100" is 1 when true, 0 when not. */
+	private static function compare( $t, &$i, $vars, $depth ) {
+		$v = self::sum( $t, $i, $vars, $depth );
+		if ( isset( $t[ $i ] ) && in_array( $t[ $i ], array( '<', '>', '<=', '>=', '==', '!=' ), true ) ) {
+			$op = $t[ $i++ ];
+			$r  = self::sum( $t, $i, $vars, $depth );
+			$d  = $v - $r;
+			$eq = abs( $d ) < 0.0000001;
+			$on = array( '<' => $d < 0 && ! $eq, '>' => $d > 0 && ! $eq, '<=' => $d < 0 || $eq, '>=' => $d > 0 || $eq, '==' => $eq, '!=' => ! $eq );
+			$v  = $on[ $op ] ? 1.0 : 0.0;
+		}
+		return $v;
+	}
+
+	private static function sum( $t, &$i, $vars, $depth ) {
+		$v = self::product_of( $t, $i, $vars, $depth );
+		while ( isset( $t[ $i ] ) && ( '+' === $t[ $i ] || '-' === $t[ $i ] ) ) {
+			$op = $t[ $i++ ];
+			$r  = self::product_of( $t, $i, $vars, $depth );
+			$v  = '+' === $op ? $v + $r : $v - $r;
+		}
+		return $v;
+	}
+
+	private static function product_of( $t, &$i, $vars, $depth ) {
+		$v = self::value_of( $t, $i, $vars, $depth );
+		while ( isset( $t[ $i ] ) && ( '*' === $t[ $i ] || '/' === $t[ $i ] ) ) {
+			$op = $t[ $i++ ];
+			$r  = self::value_of( $t, $i, $vars, $depth );
+			$v  = '*' === $op ? $v * $r : ( 0.0 === (float) $r ? 0 : $v / $r );
+		}
+		return $v;
+	}
+
+	private static function value_of( $t, &$i, $vars, $depth ) {
+		$x = $t[ $i++ ] ?? '';
+		if ( $depth > 20 ) {
+			throw new \UnexpectedValueException();
+		}
+		if ( is_numeric( $x ) ) {
+			return (float) $x;
+		}
+		if ( '-' === $x ) {
+			return -self::value_of( $t, $i, $vars, $depth + 1 );
+		}
+		if ( isset( $vars[ $x ] ) ) {
+			return (float) $vars[ $x ];
+		}
+		$call = in_array( $x, array( 'round', 'ceil', 'floor', 'abs', 'min', 'max', 'if' ), true );
+		if ( $call && '(' !== ( $t[ $i++ ] ?? '' ) ) {
+			throw new \UnexpectedValueException();
+		}
+		if ( ! $call && '(' !== $x ) {
+			throw new \UnexpectedValueException();
+		}
+		$args = array( self::compare( $t, $i, $vars, $depth + 1 ) );
+		while ( $call && ',' === ( $t[ $i ] ?? '' ) ) {
+			++$i;
+			$args[] = self::compare( $t, $i, $vars, $depth + 1 );
+		}
+		if ( ')' !== ( $t[ $i++ ] ?? '' ) ) {
+			throw new \UnexpectedValueException();
+		}
+		if ( ! $call ) {
+			return $args[0];
+		}
+		if ( 'if' === $x ) {
+			if ( 3 !== count( $args ) ) {
+				throw new \UnexpectedValueException();
+			}
+			return $args[0] ? $args[1] : $args[2];
+		}
+		return in_array( $x, array( 'min', 'max' ), true ) ? ( 'min' === $x ? min( $args ) : max( $args ) ) : (float) $x( $args[0] );
+	}
+
+	/** The cheapest table row that covers the size, or null. */
+	public static function matrix_price( $matrix, $width, $length ) {
+		$fit = array();
+		foreach ( $matrix as $row ) {
+			if ( $width <= $row[0] && $length <= $row[1] ) {
+				$fit[] = $row[2];
+			}
+		}
+		return $fit ? min( $fit ) : null;
+	}
+
+	/** How many "price units" the typed unit's measure is. */
+	public static function factor( $config ) {
+		$units = self::units( $config['mode'] );
+		return pow( $units[ $config['unit'] ] / $units[ $config['price_unit'] ], self::MODES[ $config['mode'] ][1] );
+	}
+
+	/**
+	 * Work out a measurement.
+	 *
+	 * @param array $config Calculator settings.
+	 * @param array $dims   Typed sizes: width, length, height.
+	 * @return array|null|string The measurement; null when a size is missing; a message when a size is out of range.
+	 */
+	public function measure( $config, $dims ) {
+		list( $need ) = self::MODES[ $config['mode'] ];
+		$v = array();
+		foreach ( array( 'width', 'length', 'height', 'amount' ) as $name ) {
+			$v[ $name ] = in_array( $name, $need, true ) ? (float) ( $dims[ $name ] ?? 0 ) : 0;
+			if ( ! in_array( $name, $need, true ) ) {
+				continue;
+			}
+			if ( $v[ $name ] <= 0 || ! is_finite( $v[ $name ] ) || $v[ $name ] > 1000000 ) {
+				return null;
+			}
+			$low  = $config['limits'][ $name ][0] ?? 0;
+			$high = $config['limits'][ $name ][1] ?? 0;
+			$low  = $low ? $low : $config['dim_min'];
+			$high = $high ? $high : $config['dim_max'];
+			if ( ( $low && $v[ $name ] < $low ) || ( $high && $v[ $name ] > $high ) ) {
+				return __( 'A size is outside the range this product can be made in.', 'shopglut' );
+			}
+		}
+		$raw = array(
+			'area'      => $v['width'] * $v['length'],
+			'length'    => $v['length'],
+			'volume'    => $v['width'] * $v['length'] * $v['height'],
+			'perimeter' => 2 * ( $v['width'] + $v['length'] ),
+			'walls'     => 2 * ( $v['width'] + $v['length'] ) * $v['height'],
+		);
+		$needed = ( $raw[ $config['mode'] ] ?? $v['amount'] ) * self::factor( $config );
+		// Waste the customer may tick is only added when they tick it.
+		$waste  = ! empty( $config['waste_ask'] ) && empty( $dims['waste'] ) ? 0 : $config['waste'];
+		$amount = max( $needed * ( 1 + $waste / 100 ), $config['min'] );
+		if ( ! empty( $config['matrix'] ) && null === self::matrix_price( $config['matrix'], $v['width'], $v['length'] ) ) {
+			return __( 'There is no price for a size this large.', 'shopglut' );
+		}
+		$packs  = 0;
+		if ( $config['pack'] > 0 ) {
+			// Whole packs only; the tiny allowance keeps 22.0000001 from becoming 23.
+			$packs  = (int) ceil( $amount / $config['pack'] - 0.000001 );
+			$amount = $packs * $config['pack'];
+		}
+		unset( $v['amount'] );
+		$typed = (float) ( $dims['amount'] ?? 0 );
+		return $v + array( 'typed' => $typed, 'pack_name' => (string) ( $config['pack_name'] ?? '' ), 'needed' => $needed, 'amount' => $amount, 'packs' => $packs, 'unit' => $config['unit'], 'price_unit' => $config['price_unit'], 'mode' => $config['mode'] );
+	}
+
+	/** Price of a measurement from the product's price per unit. */
+	public function price_of( $product_id, $base, $measure ) {
+		/**
+		 * Price of a measured line. Pro applies quantity bands and a fixed fee.
+		 *
+		 * @param float $price      Price.
+		 * @param int   $product_id Product.
+		 * @param float $base       Price per unit.
+		 * @param array $measure    Measurement.
+		 */
+		$c     = $this->config( wc_get_product( $product_id ) );
+		// "Price is per pack": paint by the tin, flooring by the box.
+		$price = $base * (float) ( $c['per_pack'] && $measure['packs'] ? $measure['packs'] : $measure['amount'] );
+		if ( $c['matrix'] ) {
+			$price = (float) self::matrix_price( $c['matrix'], $measure['width'], $measure['length'] );
+		} elseif ( '' !== $c['formula'] ) {
+			$out = self::formula( $c['formula'], array( 'width' => $measure['width'], 'length' => $measure['length'], 'height' => $measure['height'], 'amount' => $measure['amount'], 'packs' => $measure['packs'], 'price' => $base ) + (array) ( $measure['vars'] ?? array() ) );
+			// A broken formula falls back to the price per unit, never to nothing.
+			$price = null === $out ? $price : max( 0, $out );
+		}
+		$price = max( self::after_tiers( $price, $measure['amount'], $c['tiers'], $c['graduated'] ), $c['min_price'] );
+		foreach ( (array) ( $measure['extras'] ?? array() ) as $extra ) {
+			$price += (float) $extra[2];
+		}
+		return round( (float) apply_filters( 'shopglut_measure_price', $price, $product_id, $base, $measure ), wc_get_price_decimals() );
+	}
+
+	/** Text settings of a product: key => label, help. */
+	private function areas() {
+		return array(
+			'_sg_measure_bands'   => array( __( 'Quantity tiers', 'shopglut' ), __( 'One per line: from this amount = percent off. Example: 20 = 5', 'shopglut' ) ),
+			'_sg_measure_matrix'  => array( __( 'Size price table', 'shopglut' ), __( 'One per line: up to width x length = price. Example: 100x200 = 45. Replaces the price per unit.', 'shopglut' ) ),
+			'_sg_measure_formula' => array( __( 'Own price formula', 'shopglut' ), __( 'Variables: width, length, height, amount, packs, price. Functions: round ceil floor abs min max. Example: max(amount * price, 30)', 'shopglut' ) ),
+			'_sg_measure_extras'  => array( __( 'Paid extras', 'shopglut' ), __( 'Tick box: Gift wrap = 3. List: Edge: Plain = 0, Bound = 8', 'shopglut' ) ),
+			'_sg_measure_fields'  => array( __( 'Extra fields', 'shopglut' ), __( 'One per line: name | Label | default, for a number the formula can use. text | Label for a note from the customer.', 'shopglut' ) ),
+			'_sg_measure_sizes'   => array( __( 'Ready sizes', 'shopglut' ), __( 'One per line. Example: Door = 90x200', 'shopglut' ) ),
+		);
+	}
+
+	private function numbers() {
+		return array(
+			'_sg_measure_min'       => __( 'Smallest amount charged (in price units)', 'shopglut' ),
+			'_sg_measure_min_price' => __( 'Smallest price charged', 'shopglut' ),
+			'_sg_measure_dim_min'   => __( 'Smallest size allowed', 'shopglut' ),
+			'_sg_measure_dim_max'   => __( 'Largest size allowed', 'shopglut' ),
+			'_sg_measure_step'      => __( 'Size step (0 = any)', 'shopglut' ),
+			'_sg_measure_waste'     => __( 'Extra for waste (%)', 'shopglut' ),
+			'_sg_measure_pack'      => __( 'Sold in packs covering (price units; 0 = any amount)', 'shopglut' ),
+			'_sg_measure_qty_min'   => __( 'Smallest quantity', 'shopglut' ),
+			'_sg_measure_qty_max'   => __( 'Largest quantity', 'shopglut' ),
+			'_sg_measure_qty_step'  => __( 'Quantity step', 'shopglut' ),
+			'_sg_measure_fixed_width'  => __( 'Fixed width (customer cannot change)', 'shopglut' ),
+			'_sg_measure_fixed_length' => __( 'Fixed length', 'shopglut' ),
+			'_sg_measure_fixed_height' => __( 'Fixed height', 'shopglut' ),
+		);
 	}
 
 	public function fields() {
-		echo '<div class="options_group">';
-		woocommerce_wp_select( array( 'id' => '_sg_measure', 'label' => __( 'Sell by measurement', 'shopglut' ), 'options' => array( '' => __( 'No', 'shopglut' ), 'area' => __( 'Area (width × length)', 'shopglut' ), 'length' => __( 'Length', 'shopglut' ) ) ) );
-		woocommerce_wp_select( array( 'id' => '_sg_measure_unit', 'label' => __( 'Unit', 'shopglut' ), 'options' => array( 'm' => 'm', 'ft' => 'ft', 'cm' => 'cm', 'in' => 'in' ) ) );
-		woocommerce_wp_text_input( array( 'id' => '_sg_measure_min', 'label' => __( 'Minimum (m² / m)', 'shopglut' ), 'data_type' => 'decimal', 'description' => __( 'The regular price is the price per square unit (area) or per unit (length).', 'shopglut' ), 'desc_tip' => true ) );
-		echo '</div>';
+		$units = array_keys( self::UNITS + self::WEIGHTS + self::LIQUIDS );
+		$units = array_combine( $units, $units );
+		echo '</div><div class="options_group">';
+		woocommerce_wp_select( array( 'id' => '_sg_measure', 'label' => __( 'Sell by measurement', 'shopglut' ), 'options' => array( '' => __( 'No', 'shopglut' ), 'area' => __( 'Area (width × length)', 'shopglut' ), 'amount' => __( 'Area typed directly', 'shopglut' ), 'length' => __( 'Length', 'shopglut' ), 'volume' => __( 'Volume (width × length × height)', 'shopglut' ), 'weight' => __( 'Weight', 'shopglut' ), 'liquid' => __( 'Liquid volume', 'shopglut' ), 'perimeter' => __( 'Room edge (perimeter)', 'shopglut' ), 'walls' => __( 'Room walls (perimeter × height)', 'shopglut' ) ), 'description' => __( 'The regular price is the price per unit (square or cubic for areas and volumes). For variable products, use the variation prices.', 'shopglut' ), 'desc_tip' => true ) );
+		woocommerce_wp_select( array( 'id' => '_sg_measure_unit', 'label' => __( 'Customer types in', 'shopglut' ), 'options' => array( '' => __( 'Default', 'shopglut' ) ) + $units, 'value' => get_post_meta( get_the_ID(), '_sg_measure_unit', true ) ) );
+		woocommerce_wp_select( array( 'id' => '_sg_measure_price_unit', 'label' => __( 'Price is per', 'shopglut' ), 'options' => array( '' => __( 'The same unit', 'shopglut' ) ) + $units ) );
+		foreach ( $this->numbers() as $id => $label ) {
+			woocommerce_wp_text_input( array( 'id' => $id, 'label' => $label, 'data_type' => 'decimal' ) );
+		}
+		woocommerce_wp_checkbox( array( 'id' => '_sg_measure_waste_ask', 'label' => __( 'Waste is optional', 'shopglut' ), 'description' => __( 'The customer ticks a box to add it.', 'shopglut' ) ) );
+		woocommerce_wp_checkbox( array( 'id' => '_sg_measure_graduated', 'label' => __( 'Graduated tiers', 'shopglut' ), 'description' => __( 'Each tier discounts only the amount above its start.', 'shopglut' ) ) );
+		woocommerce_wp_checkbox( array( 'id' => '_sg_measure_ftin', 'label' => __( 'Feet and inches', 'shopglut' ), 'description' => __( 'With unit ft, add an inches box to each size.', 'shopglut' ) ) );
+		woocommerce_wp_text_input( array( 'id' => '_sg_measure_pack_name', 'label' => __( 'A pack is called', 'shopglut' ), 'placeholder' => __( 'pack, roll, box, panel', 'shopglut' ) ) );
+		foreach ( $this->areas() as $id => $area ) {
+			woocommerce_wp_textarea_input( array( 'id' => $id, 'label' => $area[0], 'description' => $area[1], 'desc_tip' => true ) );
+		}
+		$cats = array( '' => __( 'No', 'shopglut' ), 'all' => __( 'All products (replaces their calculators)', 'shopglut' ) );
+		foreach ( (array) get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => false ) ) as $term ) {
+			if ( $term instanceof WP_Term ) {
+				$cats[ $term->term_id ] = $term->name;
+			}
+		}
+		woocommerce_wp_select( array( 'id' => '_sg_measure_copy', 'label' => __( 'Copy this calculator to', 'shopglut' ), 'options' => $cats, 'value' => '', 'description' => __( 'On saving, every product in the category gets these calculator settings.', 'shopglut' ), 'desc_tip' => true ) );
+	}
+
+	/** Every calculator setting key. */
+	public function keys() {
+		return array_merge( array( '_sg_measure', '_sg_measure_per_pack', '_sg_measure_stock_units', '_sg_measure_note', '_sg_measure_unit', '_sg_measure_price_unit', '_sg_measure_waste_ask', '_sg_measure_graduated', '_sg_measure_ftin', '_sg_measure_pack_name' ), array_keys( $this->numbers() ), array_keys( $this->areas() ) );
 	}
 
 	public function save( $product ) {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce checks the product save nonce.
-		foreach ( array( '_sg_measure', '_sg_measure_unit' ) as $k ) {
+		if ( ! isset( $_POST['_sg_measure'] ) ) {
+			return;
+		}
+		foreach ( array( '_sg_measure', '_sg_measure_unit', '_sg_measure_price_unit' ) as $k ) {
+			$product->update_meta_data( $k, isset( $_POST[ $k ] ) ? sanitize_key( wp_unslash( $_POST[ $k ] ) ) : '' );
+		}
+		foreach ( array_keys( $this->numbers() ) as $k ) {
 			if ( isset( $_POST[ $k ] ) ) {
-				$product->update_meta_data( $k, sanitize_key( wp_unslash( $_POST[ $k ] ) ) );
+				$product->update_meta_data( $k, wc_format_decimal( sanitize_text_field( wp_unslash( $_POST[ $k ] ) ) ) );
 			}
 		}
-		if ( isset( $_POST['_sg_measure_min'] ) ) {
-			$product->update_meta_data( '_sg_measure_min', wc_format_decimal( wp_unslash( $_POST['_sg_measure_min'] ) ) );
+		foreach ( array_merge( array( '_sg_measure_pack_name' ), array_keys( $this->areas() ) ) as $k ) {
+			if ( isset( $_POST[ $k ] ) ) {
+				$product->update_meta_data( $k, sanitize_textarea_field( wp_unslash( $_POST[ $k ] ) ) );
+			}
 		}
+		foreach ( array( '_sg_measure_waste_ask', '_sg_measure_graduated', '_sg_measure_ftin', '_sg_measure_per_pack', '_sg_measure_stock_units' ) as $k ) {
+			$product->update_meta_data( $k, isset( $_POST[ $k ] ) ? 'yes' : '' );
+		}
+		if ( isset( $_POST['_sg_measure_note'] ) ) {
+			$product->update_meta_data( '_sg_measure_note', wp_kses_post( wp_unslash( $_POST['_sg_measure_note'] ) ) );
+		}
+		/** Templates are applied and saved here, before any copying. */
+		do_action( 'shopglut_measure_saved', $product );
+		$cat = isset( $_POST['_sg_measure_copy'] ) ? sanitize_key( wp_unslash( $_POST['_sg_measure_copy'] ) ) : '';
+		$cat = 'all' === $cat ? 'all' : absint( $cat );
 		// phpcs:enable
+		if ( $cat && current_user_can( 'edit_products' ) ) {
+			$this->copy_to_category( $product, $cat );
+		}
 	}
 
-	/**
-	 * Measurement from the request: array( width, length, amount ) or null.
-	 */
-	private function posted( $p ) {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- add to cart form.
-		$l = isset( $_REQUEST['sg_m_length'] ) ? (float) wc_format_decimal( sanitize_text_field( wp_unslash( $_REQUEST['sg_m_length'] ) ) ) : 0;
-		$w = isset( $_REQUEST['sg_m_width'] ) ? (float) wc_format_decimal( sanitize_text_field( wp_unslash( $_REQUEST['sg_m_width'] ) ) ) : 0;
-		// phpcs:enable
-		if ( $l <= 0 || ( 'area' === $this->mode( $p ) && $w <= 0 ) ) {
-			return null;
+	/** Give every product of a category the calculator of this one. */
+	public function copy_to_category( $from, $cat ) {
+		$query = array( 'post_type' => 'product', 'post_status' => 'any', 'numberposts' => 500, 'fields' => 'ids', 'post__not_in' => array( $from->get_id() ) ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- One product is left out, in an admin action.
+		if ( 'all' !== $cat ) {
+			$query['tax_query'] = array( array( 'taxonomy' => 'product_cat', 'terms' => $cat ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
 		}
-		$amount = 'area' === $this->mode( $p ) ? $w * $l : $l;
-		return array( 'width' => $w, 'length' => $l, 'amount' => max( $amount, (float) $p->get_meta( '_sg_measure_min' ) ) );
+		$ids = get_posts( $query );
+		foreach ( $ids as $id ) {
+			if ( current_user_can( 'edit_post', $id ) ) {
+				foreach ( $this->keys() as $key ) {
+					update_post_meta( $id, $key, wp_slash( $from->get_meta( $key ) ) );
+				}
+			}
+		}
+		return count( $ids );
+	}
+
+	public function variation_field( $loop, $data, $variation ) {
+		woocommerce_wp_text_input( array( 'id' => "_sg_measure_vpack{$loop}", 'name' => "_sg_measure_vpack[{$loop}]", 'label' => __( 'Pack covers (measured products)', 'shopglut' ), 'value' => get_post_meta( $variation->ID, '_sg_measure_pack', true ), 'wrapper_class' => 'form-row form-row-full', 'data_type' => 'decimal' ) );
+	}
+
+	public function save_variation( $id, $i ) {
+		if ( isset( $_POST['_sg_measure_vpack'][ $i ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce checks it.
+			update_post_meta( $id, '_sg_measure_pack', wc_format_decimal( sanitize_text_field( wp_unslash( $_POST['_sg_measure_vpack'][ $i ] ) ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		}
+	}
+
+	public function variation_data( $data, $product, $variation ) {
+		if ( $this->mode( $product ) ) {
+			$data['sg_pack'] = (float) $variation->get_meta( '_sg_measure_pack' );
+		}
+		return $data;
+	}
+
+	public function quantity_args( $args, $p ) {
+		if ( ! $this->mode( $p ) ) {
+			return $args;
+		}
+		$p = $p->is_type( 'variation' ) ? wc_get_product( $p->get_parent_id() ) : $p;
+		foreach ( array( 'min_value' => '_sg_measure_qty_min', 'max_value' => '_sg_measure_qty_max', 'step' => '_sg_measure_qty_step' ) as $arg => $key ) {
+			$n = (int) $p->get_meta( $key );
+			if ( $n > 0 ) {
+				$args[ $arg ] = $n;
+			}
+		}
+		return $args;
+	}
+
+	public function column( $columns ) {
+		$columns['sg_measure'] = __( 'Measured by', 'shopglut' );
+		return $columns;
+	}
+
+	public function column_text( $column, $id ) {
+		if ( 'sg_measure' === $column ) {
+			$p    = wc_get_product( $id );
+			$mode = $this->mode( $p );
+			echo $mode ? esc_html( $mode . ' · ' . $this->price_unit( $p ) . self::sup( $mode ) ) : '—';
+		}
+	}
+
+	/** [shopglut_measure_calculator id=""]: the product's add to cart form with its calculator, anywhere. */
+	public function shortcode( $atts ) {
+		$atts = shortcode_atts( array( 'id' => 0 ), $atts );
+		$p    = $atts['id'] ? wc_get_product( absint( $atts['id'] ) ) : ( $GLOBALS['product'] ?? null );
+		if ( ! $p instanceof WC_Product || ! $this->mode( $p ) || 'publish' !== $p->get_status() || post_password_required( $p->get_id() ) ) {
+			return '';
+		}
+		$was                = $GLOBALS['product'] ?? null;
+		$GLOBALS['product'] = $p;
+		ob_start();
+		echo '<div class="woocommerce product">';
+		woocommerce_template_single_add_to_cart();
+		echo '</div>';
+		$GLOBALS['product'] = $was;
+		return ob_get_clean();
+	}
+
+	/** Measurement from the request: array, null (missing) or an error message. */
+	public function posted( $p ) {
+		$dims = array();
+		foreach ( array( 'width', 'length', 'height', 'amount', 'waste' ) as $name ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- add to cart form.
+			$dims[ $name ] = isset( $_REQUEST[ 'sg_m_' . $name ] ) ? (float) wc_format_decimal( sanitize_text_field( wp_unslash( $_REQUEST[ 'sg_m_' . $name ] ) ) ) : 0;
+		}
+		$config = $this->config( $p );
+		if ( $config['ftin'] ) {
+			foreach ( array( 'width', 'length', 'height' ) as $name ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				$dims[ $name ] += isset( $_REQUEST[ 'sg_m_' . $name . '_in' ] ) ? max( 0, (float) wc_format_decimal( sanitize_text_field( wp_unslash( $_REQUEST[ 'sg_m_' . $name . '_in' ] ) ) ) ) / 12 : 0;
+			}
+		}
+		$dims = array_merge( $dims, $config['fixed'] );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$variation = isset( $_REQUEST['variation_id'] ) ? wc_get_product( absint( $_REQUEST['variation_id'] ) ) : null;
+		if ( $variation && $variation->get_parent_id() === $p->get_id() && (float) $variation->get_meta( '_sg_measure_pack' ) > 0 ) {
+			$config['pack'] = (float) $variation->get_meta( '_sg_measure_pack' );
+		}
+		$m = $this->measure( $config, $dims );
+		if ( is_array( $m ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- each value is cleaned below.
+			$typed = isset( $_REQUEST['sg_m_field'] ) ? (array) wp_unslash( $_REQUEST['sg_m_field'] ) : array();
+			foreach ( $config['fields'] as $field ) {
+				$value = is_scalar( $typed[ $field['name'] ] ?? '' ) ? sanitize_text_field( (string) ( $typed[ $field['name'] ] ?? '' ) ) : '';
+				if ( ! $field['text'] ) {
+					$m['vars'][ $field['name'] ] = '' === $value ? $field['default'] : max( 0, min( 1000000, (float) $value ) );
+					$value                       = (string) $m['vars'][ $field['name'] ];
+				}
+				if ( '' !== $value ) {
+					$m['notes'][] = array( $field['label'], mb_substr( $value, 0, 200 ) );
+				}
+			}
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- only used as array indexes.
+			$chosen = isset( $_REQUEST['sg_m_extra'] ) ? (array) wp_unslash( $_REQUEST['sg_m_extra'] ) : array();
+			foreach ( $config['extras'] as $i => $extra ) {
+				$pick = isset( $chosen[ $i ] ) ? (int) $chosen[ $i ] : ( $extra['list'] ? 0 : -1 );
+				if ( isset( $extra['choices'][ $pick ] ) ) {
+					$m['extras'][] = array( $extra['label'], $extra['choices'][ $pick ][0], $extra['choices'][ $pick ][1] );
+				}
+			}
+		}
+		return $m;
 	}
 
 	public function input() {
 		global $product;
-		$mode = $this->mode( $product );
-		if ( ! $mode ) {
+		if ( ! $this->mode( $product ) ) {
 			return;
 		}
-		$u    = $this->unit( $product );
-		$rate = (float) wc_get_price_to_display( $product );
-		echo '<div class="sg-measure" data-rate="' . esc_attr( $rate ) . '" data-min="' . esc_attr( (float) $product->get_meta( '_sg_measure_min' ) ) . '" data-mode="' . esc_attr( $mode ) . '">';
-		if ( 'area' === $mode ) {
-			echo '<label>' . esc_html__( 'Width', 'shopglut' ) . ' (' . esc_html( $u ) . ') <input type="number" step="any" min="0" name="sg_m_width" required></label> ';
+		$c      = $this->config( $product );
+		$labels = array(
+			'width'  => $this->text( 'width_label', __( 'Width', 'shopglut' ) ),
+			'length' => $this->text( 'length_label', __( 'Length', 'shopglut' ) ),
+			'height' => $this->text( 'height_label', __( 'Height', 'shopglut' ) ),
+			'amount' => 'weight' === $c['mode'] ? __( 'Weight', 'shopglut' ) : ( 'liquid' === $c['mode'] ? __( 'Volume', 'shopglut' ) : __( 'Area', 'shopglut' ) ),
+		);
+		/** Own names for the size boxes of one product. */
+		$labels = (array) apply_filters( 'shopglut_measure_labels', $labels, $product );
+		$tax    = static function ( $n ) use ( $product ) {
+			return $n > 0 ? (float) wc_get_price_to_display( $product, array( 'price' => $n ) ) : 0;
+		};
+		$extras = $c['extras'];
+		foreach ( $extras as &$extra ) {
+			foreach ( $extra['choices'] as &$choice ) {
+				$choice[1] = $tax( $choice[1] );
+			}
 		}
-		echo '<label>' . esc_html__( 'Length', 'shopglut' ) . ' (' . esc_html( $u ) . ') <input type="number" step="any" min="0" name="sg_m_length" required></label>';
-		echo '<p class="sg-measure-total">' . esc_html__( 'Price:', 'shopglut' ) . ' <strong data-cur="' . esc_attr( html_entity_decode( get_woocommerce_currency_symbol() ) ) . '">—</strong></p></div>';
-		echo '<style>.sg-measure{margin:0 0 1em}.sg-measure label{display:inline-block;margin:0 10px 6px 0}.sg-measure input{width:110px}</style>';
-		echo '<script>(function(){var b=document.querySelector(".sg-measure");if(!b)return;var r=+b.dataset.rate,mn=+b.dataset.min,o=b.querySelector(".sg-measure-total strong");function u(){var l=+(b.querySelector("[name=sg_m_length]").value||0),wEl=b.querySelector("[name=sg_m_width]"),w=wEl?+(wEl.value||0):1;var a=b.dataset.mode==="area"?w*l:l;if(!(a>0)){o.textContent="—";return}a=Math.max(a,mn);o.textContent=o.dataset.cur+(a*r).toFixed(2)+" ("+a.toFixed(2)+(b.dataset.mode==="area"?" sq":"")+")"}b.addEventListener("input",u)})();</script>';
+		unset( $extra, $choice );
+		$data = array(
+			'rate'      => (float) wc_get_price_to_display( $product ),
+			'regular'   => $product->is_on_sale() && $product->is_type( 'simple' ) ? $tax( (float) $product->get_regular_price() ) : 0,
+			'mode'      => $c['mode'],
+			'factor'    => self::factor( $c ),
+			'min'       => $c['min'],
+			'minPrice'  => $tax( $c['min_price'] ),
+			'waste'     => $c['waste'],
+			'wasteAsk'  => $c['waste_ask'],
+			'pack'      => $c['pack'],
+			'unit'      => self::unit_label( $c['price_unit'], $c['mode'] ),
+			'graduated' => $c['graduated'],
+			'ftin'      => $c['ftin'],
+			'stock'     => $c['pack'] > 0 && $product->is_type( 'simple' ) && $product->managing_stock() ? $product->get_stock_quantity() * $c['pack'] : 0,
+			'prefill'   => $this->editing( $product ),
+			'minNote'   => __( 'The smallest amount we charge is used.', 'shopglut' ),
+			'lowNote'   => __( 'This is more than we have in stock.', 'shopglut' ),
+			'lines'     => $this->text( 'breakdown', 0 ) ? array( 'base' => __( 'Material', 'shopglut' ), 'extras' => __( 'Extras', 'shopglut' ), 'fee' => __( 'Fee', 'shopglut' ) ) : null,
+			// A formula or table price is shown as entered; the cart adds tax by the shop's own rules.
+			'formula'   => $c['formula'],
+			'matrix'    => $c['matrix'],
+			'tiers'     => $c['tiers'],
+			'extras'    => $extras,
+			'symbol'    => html_entity_decode( get_woocommerce_currency_symbol() ),
+			'pos'       => get_option( 'woocommerce_currency_pos' ),
+			'dec'       => wc_get_price_decimals(),
+			'packs'     => '%d × ' . ( $c['pack_name'] ? $c['pack_name'] : __( 'pack', 'shopglut' ) ),
+			/* translators: %s: amount saved */
+			'save'      => __( 'you save %s', 'shopglut' ),
+			'perPack'   => $c['per_pack'],
+			/* translators: 1: needed amount, 2: percent, 3: amount with waste. */
+			'wasteLine' => __( '%1$s needed + %2$s%% waste = %3$s', 'shopglut' ),
+		);
+		/** Calculator data for the live price. */
+		$data = apply_filters( 'shopglut_measure_data', $data, $product );
+		$accent = sanitize_hex_color( (string) $this->text( 'accent', '' ) );
+		$popup = 'popup' === $this->text( 'layout', '' );
+		if ( $popup ) {
+			echo '<div class="sg-measure-pop"><button type="button" class="button sg-measure-open">' . esc_html( $this->text( 'popup_button', __( 'Enter your size', 'shopglut' ) ) ) . '</button><span class="sg-measure-chosen" aria-live="polite"></span><dialog class="sg-measure-dialog"><button type="button" class="sg-measure-close" aria-label="' . esc_attr__( 'Close', 'shopglut' ) . '">×</button>';
+		}
+		echo '<div class="sg-measure' . ( in_array( $this->text( 'layout', '' ), array( 'stacked', 'popup' ), true ) ? ' is-stacked' : '' ) . '" data-id="' . (int) $product->get_id() . '" data-calc="' . esc_attr( wp_json_encode( $data ) ) . '"' . ( $accent ? ' style="border-left:3px solid ' . esc_attr( $accent ) . ';padding-left:12px"' : '' ) . '>';
+		if ( $data['prefill'] ) {
+			echo '<input type="hidden" name="sg_edit" value="' . esc_attr( $data['prefill']['key'] ) . '">';
+		}
+		$note = trim( (string) $product->get_meta( '_sg_measure_note' ) );
+		if ( '' !== $note ) {
+			echo '<div class="sg-measure-help">' . wp_kses_post( wpautop( $note ) ) . '</div>';
+		}
+		if ( $c['sizes'] ) {
+			echo '<label>' . esc_html__( 'Ready size', 'shopglut' ) . ' <select class="sg-m-size"><option value="">' . esc_html__( 'Own size', 'shopglut' ) . '</option>';
+			foreach ( $c['sizes'] as $size ) {
+				echo '<option value="' . esc_attr( implode( 'x', $size[1] ) ) . '">' . esc_html( $size[0] ) . '</option>';
+			}
+			echo '</select></label> ';
+		}
+		foreach ( self::MODES[ $c['mode'] ][0] as $name ) {
+			$unit  = 'amount' === $name ? self::unit_label( $c['unit'], $c['mode'] ) : $c['unit'];
+			$fixed = $c['fixed'][ $name ] ?? 0;
+			$low   = ! empty( $c['limits'][ $name ][0] ) ? $c['limits'][ $name ][0] : $c['dim_min'];
+			$high  = ! empty( $c['limits'][ $name ][1] ) ? $c['limits'][ $name ][1] : $c['dim_max'];
+			$step  = ! empty( $c['limits'][ $name ][2] ) ? $c['limits'][ $name ][2] : $c['step'];
+			$unit  = 'amount' === $name ? $unit : self::unit_name( $unit );
+			echo '<label>' . esc_html( $labels[ $name ] ) . ' (' . esc_html( $unit ) . ') <input type="number" step="' . esc_attr( $step ? $step : 'any' ) . '" min="' . esc_attr( $c['ftin'] ? 0 : $low ) . '"' . ( $high ? ' max="' . esc_attr( $high ) . '"' : '' ) . ' name="sg_m_' . esc_attr( $name ) . '"' . ( $fixed ? ' value="' . esc_attr( $fixed ) . '" readonly' : ' required' ) . '>';
+			if ( ! $fixed && $high > $low && ! $c['ftin'] && $this->text( 'slider', 0 ) ) {
+				/* translators: %s: name of the size. */
+				echo '<input type="range" class="sg-m-slide" data-for="sg_m_' . esc_attr( $name ) . '" min="' . esc_attr( $low ) . '" max="' . esc_attr( $high ) . '" step="' . esc_attr( $step ? $step : 'any' ) . '" value="' . esc_attr( $low ) . '" aria-label="' . esc_attr( sprintf( __( '%s slider', 'shopglut' ), $labels[ $name ] ) ) . '">';
+			}
+			echo '</label> ';
+			if ( $c['ftin'] && ! $fixed && 'amount' !== $name ) {
+				echo '<label>' . esc_html( $labels[ $name ] ) . ' (in) <input type="number" step="any" min="0" max="11.999" name="sg_m_' . esc_attr( $name ) . '_in"></label> ';
+			}
+		}
+		if ( 'amount' === $c['mode'] ) {
+			if ( $c['pack'] > 0 ) {
+				echo '<label>' . esc_html( $c['pack_name'] ? $c['pack_name'] : __( 'Packs', 'shopglut' ) ) . ' <button type="button" class="sg-m-minus" aria-label="' . esc_attr__( 'One pack less', 'shopglut' ) . '">−</button> <input type="number" class="sg-m-packs" min="1" step="1"> <button type="button" class="sg-m-plus" aria-label="' . esc_attr__( 'One pack more', 'shopglut' ) . '">+</button></label> ';
+			}
+			if ( $this->text( 'room_helper', 1 ) ) {
+				echo '<details class="sg-m-room"><summary>' . esc_html__( 'Work it out from the room size', 'shopglut' ) . '</summary><label>' . esc_html( $labels['width'] . ' (' . $c['unit'] . ')' ) . ' <input type="number" step="any" min="0" class="sg-m-rw"></label> <label>' . esc_html( $labels['length'] . ' (' . $c['unit'] . ')' ) . ' <input type="number" step="any" min="0" class="sg-m-rl"></label></details>';
+			}
+		}
+		foreach ( $c['fields'] as $field ) {
+			echo '<label>' . esc_html( $field['label'] ) . ' <input type="' . ( $field['text'] ? 'text' : 'number' ) . '"' . ( $field['text'] ? ' maxlength="200"' : ' step="any" min="0" data-var="' . esc_attr( $field['name'] ) . '" value="' . esc_attr( $field['default'] ) . '"' ) . ' name="sg_m_field[' . esc_attr( $field['name'] ) . ']"></label> ';
+		}
+		/** "select" or "radio" for the lists of paid extras. */
+		$style = (string) apply_filters( 'shopglut_measure_extra_style', $this->text( 'extra_style', 'select' ), $product );
+		foreach ( $c['extras'] as $i => $extra ) {
+			if ( $extra['list'] && 'radio' === $style ) {
+				echo '<fieldset class="sg-m-radios"><legend>' . esc_html( $extra['label'] ) . '</legend>';
+				foreach ( $extra['choices'] as $j => $choice ) {
+					$html = esc_html( $choice[0] . ( $choice[1] ? ' (+' . wp_strip_all_tags( wc_price( $tax( $choice[1] ) ) ) . ')' : '' ) );
+					/** A choice's label: add a picture or colour. Callbacks escape what they add. */
+					$html = (string) apply_filters( 'shopglut_measure_choice_html', $html, $choice[0], $product );
+					echo '<label><input type="radio" name="sg_m_extra[' . (int) $i . ']" value="' . (int) $j . '"' . checked( 0, $j, false ) . '> ' . $html . '</label> '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				}
+				echo '</fieldset>';
+			} elseif ( $extra['list'] ) {
+				echo '<label>' . esc_html( $extra['label'] ) . ' <select name="sg_m_extra[' . (int) $i . ']">';
+				foreach ( $extra['choices'] as $j => $choice ) {
+					echo '<option value="' . (int) $j . '">' . esc_html( $choice[0] . ( $choice[1] ? ' (+' . wp_strip_all_tags( wc_price( $tax( $choice[1] ) ) ) . ')' : '' ) ) . '</option>';
+				}
+				echo '</select></label> ';
+			} else {
+				echo '<label><input type="checkbox" name="sg_m_extra[' . (int) $i . ']" value="0"> ' . esc_html( $extra['label'] . ' (+' . wp_strip_all_tags( wc_price( $tax( $extra['choices'][0][1] ) ) ) . ')' ) . '</label> ';
+			}
+		}
+		if ( $c['waste'] > 0 ) {
+			if ( $c['waste_ask'] ) {
+				/* translators: %s: percent. */
+				echo '<p><label><input type="checkbox" name="sg_m_waste" value="1"> ' . esc_html( sprintf( __( 'Add %s%% for cutting and waste', 'shopglut' ), (float) $c['waste'] ) ) . '</label></p>';
+			} else {
+				/* translators: %s: percent. */
+				echo '<p><small>' . esc_html( sprintf( __( 'Includes %s%% extra for cutting and waste.', 'shopglut' ), (float) $c['waste'] ) ) . '</small></p>';
+			}
+		}
+		if ( $c['pack'] > 0 ) {
+			echo '<p><small>' . esc_html( '1 ' . ( $c['pack_name'] ? $c['pack_name'] : __( 'pack', 'shopglut' ) ) . ' = ' . (float) $c['pack'] . ' ' . self::unit_label( $c['price_unit'], $c['mode'] ) ) . '</small></p>';
+			if ( $product->is_type( 'simple' ) && $product->managing_stock() ) {
+				/* translators: %s: amount and unit. */
+				echo '<p><small>' . esc_html( sprintf( __( '%s in stock', 'shopglut' ), round( $product->get_stock_quantity() * $c['pack'], 2 ) . ' ' . $c['price_unit'] . $sup ) ) . '</small></p>';
+			}
+		}
+		echo '<p class="sg-measure-note" role="status"></p><ul class="sg-measure-lines"></ul>';
+		echo '<p class="sg-measure-total" aria-live="polite">' . esc_html( $this->text( 'price_label', __( 'Price:', 'shopglut' ) ) ) . ' <strong>—</strong></p></div>';
+		if ( $popup ) {
+			echo '<button type="button" class="button alt sg-measure-done">' . esc_html__( 'Done', 'shopglut' ) . '</button></dialog></div>';
+		}
+		$css   = '';
+		$total = sanitize_hex_color( (string) $this->text( 'total_color', '' ) );
+		if ( $total ) {
+			$css .= '.sg-measure-total{color:' . $total . '}';
+		}
+		$css .= wp_strip_all_tags( (string) $this->text( 'custom_css', '' ) );
+		echo '<style>.sg-measure-dialog{border:0;border-radius:10px;padding:26px 22px 18px;width:min(460px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.3)}.sg-measure-dialog::backdrop{background:rgba(12,14,20,.55)}.sg-measure-close{position:absolute;right:8px;top:6px;border:0;background:none;font-size:22px;cursor:pointer;padding:4px 8px}.sg-measure-pop{margin:0 0 1em;width:100%}.sg-measure-chosen{display:block;margin-top:6px;font-weight:600}.sg-m-slide{display:block;width:100%;min-width:140px}.sg-m-radios{border:0;padding:0;margin:0 0 8px}.sg-m-radios legend{font-weight:600}.sg-measure-help{font-size:.92em;margin-bottom:8px}</style>';
+		echo '<style>' . $css . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Tags removed above.
+		echo '<style>.sg-measure{margin:0 0 1em}.sg-measure label{display:inline-block;margin:0 10px 6px 0}.sg-measure input[type=number]{width:110px!important;display:inline-block}.sg-measure button.sg-m-minus,.sg-measure button.sg-m-plus{width:auto!important;min-width:34px;display:inline-block;padding:6px 10px}.sg-measure.is-stacked label{display:block}.sg-measure-note:empty,.sg-measure-lines:empty{display:none}</style>';
+		wp_enqueue_script( 'sg-measure', $this->url . 'calc.js', array(), (string) filemtime( __DIR__ . '/calc.js' ), true );
+	}
+
+	/** The cart line being edited, only if it is in this visitor's cart and is this product. */
+	public function editing( $product ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- reads the visitor's own cart.
+		$key  = isset( $_GET['sg_edit'] ) ? sanitize_key( wp_unslash( $_GET['sg_edit'] ) ) : '';
+		$item = $key && WC()->cart ? WC()->cart->get_cart_item( $key ) : array();
+		if ( empty( $item['sg_measure'] ) || (int) $item['product_id'] !== $product->get_id() ) {
+			return null;
+		}
+		$m = $item['sg_measure'];
+		// The chosen extras (by their place in the list) and the typed fields come back too.
+		$config = $this->config( $product );
+		$picks  = array();
+		foreach ( $config['extras'] as $i => $extra ) {
+			foreach ( (array) ( $m['extras'] ?? array() ) as $chosen ) {
+				if ( $chosen[0] !== $extra['label'] ) {
+					continue;
+				}
+				foreach ( $extra['choices'] as $j => $choice ) {
+					if ( $choice[0] === $chosen[1] ) {
+						$picks[ $i ] = $j;
+					}
+				}
+			}
+		}
+		$fields = array();
+		foreach ( $config['fields'] as $field ) {
+			foreach ( (array) ( $m['notes'] ?? array() ) as $note ) {
+				if ( $note[0] === $field['label'] ) {
+					$fields[ $field['name'] ] = $note[1];
+				}
+			}
+		}
+		return array( 'key' => $key, 'width' => $m['width'], 'length' => $m['length'], 'height' => $m['height'], 'amount' => $m['typed'], 'picks' => (object) $picks, 'fields' => (object) $fields, 'quantity' => (float) $item['quantity'] );
+	}
+
+	public function edit_link( $name, $item, $key ) {
+		if ( isset( $item['sg_measure'] ) && is_cart() ) {
+			$name .= ' <a class="sg-measure-edit" href="' . esc_url( add_query_arg( 'sg_edit', $key, get_permalink( $item['product_id'] ) ) ) . '">' . esc_html__( 'Edit size', 'shopglut' ) . '</a>';
+		}
+		return $name;
+	}
+
+	/** Adding from "Edit size" takes the place of the old line. */
+	public function replace_edited( $new_key, $product_id, $quantity, $variation_id ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- add to cart form, visitor's own cart.
+		$old  = isset( $_REQUEST['sg_edit'] ) ? sanitize_key( wp_unslash( $_REQUEST['sg_edit'] ) ) : '';
+		$item = $old ? WC()->cart->get_cart_item( $old ) : array();
+		if ( empty( $item['sg_measure'] ) || (int) $item['product_id'] !== (int) $product_id ) {
+			return;
+		}
+		if ( $old === $new_key ) {
+			// Nothing changed in the size: WooCommerce added to the same line, so set what was asked.
+			WC()->cart->set_quantity( $old, $quantity );
+		} else {
+			WC()->cart->remove_cart_item( $old );
+		}
+	}
+
+	public function bulk_fields() {
+		echo '<div class="inline-edit-group"><label><span class="title">' . esc_html__( 'Waste %', 'shopglut' ) . '</span><span class="input-text-wrap"><input type="text" name="sg_bulk_waste" placeholder="' . esc_attr__( 'No change', 'shopglut' ) . '"></span></label><label><span class="title">' . esc_html__( 'Pack covers', 'shopglut' ) . '</span><span class="input-text-wrap"><input type="text" name="sg_bulk_pack" placeholder="' . esc_attr__( 'No change', 'shopglut' ) . '"></span></label></div>';
+	}
+
+	public function bulk_save( $product ) {
+		foreach ( array( 'sg_bulk_waste' => '_sg_measure_waste', 'sg_bulk_pack' => '_sg_measure_pack' ) as $field => $meta ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- WooCommerce checks the bulk edit nonce.
+			$value = isset( $_REQUEST[ $field ] ) ? sanitize_text_field( wp_unslash( $_REQUEST[ $field ] ) ) : '';
+			if ( '' !== $value && $this->mode( $product ) ) {
+				$product->update_meta_data( $meta, wc_format_decimal( $value ) );
+				$product->save();
+			}
+		}
+	}
+
+	private function text( $key, $default ) {
+		return shopglut_get_module_setting( 'measurement-price', $key, $default );
 	}
 
 	public function validate( $ok, $product_id ) {
 		$p = wc_get_product( $product_id );
-		if ( $this->mode( $p ) && ! $this->posted( $p ) ) {
-			wc_add_notice( __( 'Please enter the size.', 'shopglut' ), 'error' );
-			return false;
+		if ( $this->mode( $p ) ) {
+			$m = $this->posted( $p );
+			if ( ! is_array( $m ) ) {
+				wc_add_notice( $m ? $m : __( 'Please enter the size.', 'shopglut' ), 'error' );
+				return false;
+			}
 		}
 		return $ok;
 	}
@@ -127,8 +921,8 @@ class ShopGlut_Module_Measurement_Price extends ShopGlut_Module {
 	public function cart_data( $data, $product_id ) {
 		$p = wc_get_product( $product_id );
 		$m = $this->mode( $p ) ? $this->posted( $p ) : null;
-		if ( $m ) {
-			$data['sg_measure'] = $m + array( 'unit' => $this->unit( $p ), 'mode' => $this->mode( $p ) );
+		if ( is_array( $m ) ) {
+			$data['sg_measure'] = $m;
 		}
 		return $data;
 	}
@@ -137,14 +931,26 @@ class ShopGlut_Module_Measurement_Price extends ShopGlut_Module {
 		foreach ( $cart->get_cart() as $item ) {
 			if ( isset( $item['sg_measure'] ) && $item['data'] instanceof WC_Product ) {
 				$base = (float) wc_get_product( $item['data']->get_id() )->get_price();
-				$item['data']->set_price( round( $base * (float) $item['sg_measure']['amount'], wc_get_price_decimals() ) );
+				$item['data']->set_price( $this->price_of( $item['product_id'], $base, $item['sg_measure'] ) );
 			}
 		}
 	}
 
 	private function label( $m ) {
-		$sq = 'area' === $m['mode'] ? '²' : '';
-		return 'area' === $m['mode'] ? $m['width'] . ' × ' . $m['length'] . ' ' . $m['unit'] . ' = ' . round( $m['amount'], 3 ) . ' ' . $m['unit'] . $sq : round( $m['amount'], 3 ) . ' ' . $m['unit'];
+		$sizes = array();
+		foreach ( self::MODES[ $m['mode'] ][0] ?? array() as $name ) {
+			$sizes[] = 'amount' === $name ? ( $m['typed'] ?? 0 ) : $m[ $name ];
+		}
+		$text  = count( $sizes ) > 1 ? implode( ' × ', $sizes ) . ' ' . $m['unit'] . ' = ' : '';
+		$text .= round( $m['amount'], 3 ) . ' ' . self::unit_label( $m['price_unit'] ?? $m['unit'], $m['mode'] );
+		$text .= ! empty( $m['packs'] ) ? ' (' . $m['packs'] . ' × ' . ( ! empty( $m['pack_name'] ) ? $m['pack_name'] : __( 'pack', 'shopglut' ) ) . ')' : '';
+		foreach ( (array) ( $m['notes'] ?? array() ) as $note ) {
+			$text .= ', ' . $note[0] . ': ' . $note[1];
+		}
+		foreach ( (array) ( $m['extras'] ?? array() ) as $extra ) {
+			$text .= ', ' . $extra[0] . ( $extra[0] !== $extra[1] ? ': ' . $extra[1] : '' );
+		}
+		return $text;
 	}
 
 	public function item_data( $data, $item ) {
@@ -156,7 +962,10 @@ class ShopGlut_Module_Measurement_Price extends ShopGlut_Module {
 
 	public function order_meta( $line, $key, $values ) {
 		if ( isset( $values['sg_measure'] ) ) {
-			$line->add_meta_data( __( 'Size', 'shopglut' ), $this->label( $values['sg_measure'] ) );
+			$m = $values['sg_measure'];
+			$line->add_meta_data( __( 'Size', 'shopglut' ), $this->label( $m ) );
+			$line->add_meta_data( '_sg_measure_amount', (float) $m['amount'] );
+			$line->add_meta_data( '_sg_measure_unit', self::unit_label( $m['price_unit'] ?? $m['unit'], $m['mode'] ) );
 		}
 	}
 
@@ -164,8 +973,21 @@ class ShopGlut_Module_Measurement_Price extends ShopGlut_Module {
 		if ( ! $this->mode( $p ) ) {
 			return $html;
 		}
-		$sq = 'area' === $this->mode( $p ) ? '²' : '';
-		return $html . ' <small>/ ' . esc_html( $this->unit( $p ) . $sq ) . '</small>';
+		$c = $this->config( $p->is_type( 'variation' ) ? wc_get_product( $p->get_parent_id() ) : $p );
+		// With a size table or a formula the price is not per unit.
+		if ( $c['matrix'] || '' !== $c['formula'] ) {
+			return $html;
+		}
+		$unit = self::unit_label( $c['price_unit'], $c['mode'] );
+		$name = $c['pack_name'] ? $c['pack_name'] : __( 'pack', 'shopglut' );
+		$html = $html . ' <small>/ ' . esc_html( $c['per_pack'] ? $name : $unit ) . '</small>';
+		$base = $p->is_type( 'variable' ) ? 0 : (float) wc_get_price_to_display( $p );
+		if ( $c['pack'] > 0 && $base > 0 && $this->text( 'pack_price', 1 ) ) {
+			// The other price: per pack when sold by the unit, per unit when sold by the pack.
+			$other = $c['per_pack'] ? $base / $c['pack'] : $base * $c['pack'];
+			$html .= ' <small class="sg-measure-other">(' . wc_price( $other ) . ' / ' . esc_html( $c['per_pack'] ? $unit : $name ) . ')</small>';
+		}
+		return $html;
 	}
 
 	public function loop_url( $url, $p ) {

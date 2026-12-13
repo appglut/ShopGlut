@@ -1,0 +1,430 @@
+[
+ {
+  "id": "d-free-product-classic-gallery-with-boxed-tabs",
+  "kind": "product",
+  "tier": "free",
+  "title": "Classic gallery with boxed tabs",
+  "theme": {
+   "id": "store-eight",
+   "name": "Smokehouse"
+  },
+  "preview": "themes/demo-eight/product-03.html",
+  "style": {
+   "accent": "#e8391d",
+   "hf": "Outfit",
+   "bf": "Nunito",
+   "fonts": "https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap"
+  },
+  "recipe": {
+   "title": "centre",
+   "layout": "two",
+   "gallery": "bottom",
+   "tabs": "boxed",
+   "card": "button",
+   "blocks": [
+    "meta"
+   ]
+  },
+  "slots": [
+   "wishlist",
+   "compare",
+   "badges",
+   "size_chart",
+   "urgency",
+   "video",
+   "brands",
+   "bought_together",
+   "swatches",
+   "tabs",
+   "qa",
+   "reviews",
+   "card_wishlist",
+   "card_quick_view",
+   "card_compare",
+   "card_badges"
+  ]
+ },
+ {
+  "id": "d-free-product-thumbnails-with-framed-related-items",
+  "kind": "product",
+  "tier": "free",
+  "title": "Thumbnails with framed related items",
+  "theme": {
+   "id": "store-eighty",
+   "name": "Gloss"
+  },
+  "preview": "themes/demo-eighty/product-03.html",
+  "style": {
+   "accent": "#0d94d2",
+   "hf": "Sora",
+   "bf": "Inter",
+   "fonts": "https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap"
+  },
+  "recipe": {
+   "title": "centre",
+   "layout": "two",
+   "gallery": "left",
+   "tabs": "underline",
+   "card": "framed",
+   "mid": [
+    "stockbar"
+   ],
+   "blocks": [
+    "meta"
+   ],
+   "below": [
+    "related",
+    "perks"
+   ]
+  },
+  "slots": [
+   "wishlist",
+   "compare",
+   "badges",
+   "size_chart",
+   "urgency",
+   "video",
+   "brands",
+   "bought_together",
+   "swatches",
+   "tabs",
+   "qa",
+   "reviews",
+   "card_wishlist",
+   "card_quick_view",
+   "card_compare",
+   "card_badges"
+  ]
+ },
+ {
+  "id": "d-free-shop-list-view-with-filters",
+  "kind": "shop",
+  "tier": "free",
+  "title": "List view with filters",
+  "theme": {
+   "id": "store-eight",
+   "name": "Smokehouse"
+  },
+  "preview": "",
+  "style": {
+   "accent": "#e8391d",
+   "hf": "Outfit",
+   "bf": "Nunito",
+   "fonts": "https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap"
+  },
+  "recipe": {
+   "title": "centre",
+   "side": "left",
+   "sidestyle": "soft",
+   "filters": [
+    "cats",
+    "price",
+    "rating"
+   ],
+   "grid": "list",
+   "card": "button"
+  },
+  "slots": [
+   "card_wishlist",
+   "card_quick_view",
+   "card_compare",
+   "card_badges",
+   "filters",
+   "brand_header"
+  ]
+ },
+ {
+  "id": "d-free-shop-right-sidebar-shop",
+  "kind": "shop",
+  "tier": "free",
+  "title": "Right sidebar shop",
+  "theme": {
+   "id": "store-eighty",
+   "name": "Gloss"
+  },
+  "preview": "",
+  "style": {
+   "accent": "#0d94d2",
+   "hf": "Sora",
+   "bf": "Inter",
+   "fonts": "https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap"
+  },
+  "recipe": {
+   "title": "centre",
+   "side": "right",
+   "sidestyle": "soft",
+   "filters": [
+    "cats",
+    "price",
+    "rating"
+   ],
+   "card": "button",
+   "cols": 3
+  },
+  "slots": [
+   "card_wishlist",
+   "card_quick_view",
+   "card_compare",
+   "card_badges",
+   "filters",
+   "brand_header"
+  ]
+ },
+ {
+  "id": "d-free-cart-steps-table-and-totals",
+  "kind": "cart",
+  "tier": "free",
+  "title": "Steps, table and totals",
+  "theme": {
+   "id": "store-eight",
+   "name": "Smokehouse"
+  },
+  "preview": "themes/demo-eight/cart-02.html",
+  "style": {
+   "accent": "#e8391d",
+   "hf": "Outfit",
+   "bf": "Nunito",
+   "fonts": "https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap"
+  },
+  "recipe": {
+   "title": "centre",
+   "steps": "line",
+   "layout": "side",
+   "items": "table",
+   "below": [
+    "perks",
+    "cross"
+   ],
+   "card": "button"
+  },
+  "slots": [
+   "coupon",
+   "cross_sells",
+   "card_wishlist",
+   "card_quick_view",
+   "card_compare",
+   "card_badges"
+  ]
+ },
+ {
+  "id": "d-free-cart-cart-with-saved-items",
+  "kind": "cart",
+  "tier": "free",
+  "title": "Cart with saved items",
+  "theme": {
+   "id": "store-eighty",
+   "name": "Gloss"
+  },
+  "preview": "themes/demo-eighty/cart-02.html",
+  "style": {
+   "accent": "#0d94d2",
+   "hf": "Sora",
+   "bf": "Inter",
+   "fonts": "https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap"
+  },
+  "recipe": {
+   "title": "photo",
+   "layout": "side",
+   "items": "table",
+   "sumstyle": "tint",
+   "below": [
+    "cross",
+    "wishlist"
+   ],
+   "card": "centre"
+  },
+  "slots": [
+   "coupon",
+   "cross_sells",
+   "card_wishlist",
+   "card_quick_view",
+   "card_compare",
+   "card_badges",
+   "wishlist"
+  ]
+ },
+ {
+  "id": "d-free-checkout-notices-billing-and-order-box",
+  "kind": "checkout",
+  "tier": "free",
+  "title": "Notices, billing and order box",
+  "theme": {
+   "id": "store-eight",
+   "name": "Smokehouse"
+  },
+  "preview": "themes/demo-eight/checkout-02.html",
+  "style": {
+   "accent": "#e8391d",
+   "hf": "Outfit",
+   "bf": "Nunito",
+   "fonts": "https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap"
+  },
+  "recipe": {
+   "title": "centre",
+   "steps": "line",
+   "layout": "side",
+   "before": [
+    "login",
+    "code"
+   ],
+   "sections": [
+    "address",
+    "notes",
+    "payment"
+   ]
+  },
+  "slots": [
+   "checkout_fields",
+   "order_bump",
+   "coupon"
+  ]
+ },
+ {
+  "id": "d-free-checkout-flat-checkout-with-notes",
+  "kind": "checkout",
+  "tier": "free",
+  "title": "Flat checkout with notes",
+  "theme": {
+   "id": "store-eighty",
+   "name": "Gloss"
+  },
+  "preview": "themes/demo-eighty/checkout-02.html",
+  "style": {
+   "accent": "#0d94d2",
+   "hf": "Sora",
+   "bf": "Inter",
+   "fonts": "https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap"
+  },
+  "recipe": {
+   "title": "photo",
+   "layout": "side",
+   "secstyle": "flat",
+   "numbered": true,
+   "sumstyle": "tint",
+   "sections": [
+    "contact",
+    "address",
+    "shipping",
+    "payment",
+    "notes"
+   ]
+  },
+  "slots": [
+   "checkout_fields",
+   "order_bump",
+   "coupon"
+  ]
+ },
+ {
+  "id": "d-free-my-account-login-and-register-cards",
+  "kind": "my-account",
+  "tier": "free",
+  "title": "Login and register cards",
+  "theme": {
+   "id": "store-eight",
+   "name": "Smokehouse"
+  },
+  "preview": "themes/demo-eight/my-account-03.html",
+  "style": {
+   "accent": "#e8391d",
+   "hf": "Outfit",
+   "bf": "Nunito",
+   "fonts": "https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap"
+  },
+  "recipe": {
+   "title": "centre",
+   "auth": "two-cards"
+  },
+  "slots": [
+   "login"
+  ]
+ },
+ {
+  "id": "d-free-my-account-top-tab-dashboard",
+  "kind": "my-account",
+  "tier": "free",
+  "title": "Top tab dashboard",
+  "theme": {
+   "id": "store-eighty",
+   "name": "Gloss"
+  },
+  "preview": "themes/demo-eighty/my-account-03.html",
+  "style": {
+   "accent": "#0d94d2",
+   "hf": "Sora",
+   "bf": "Inter",
+   "fonts": "https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap"
+  },
+  "recipe": {
+   "title": "centre",
+   "dash": [
+    "hello",
+    "orders"
+   ],
+   "layout": "top"
+  },
+  "slots": []
+ },
+ {
+  "id": "d-free-order-complete-details-with-address-column",
+  "kind": "order-complete",
+  "tier": "free",
+  "title": "Details with address column",
+  "theme": {
+   "id": "store-eight",
+   "name": "Smokehouse"
+  },
+  "preview": "themes/demo-eight/order-complete-02.html",
+  "style": {
+   "accent": "#e8391d",
+   "hf": "Outfit",
+   "bf": "Nunito",
+   "fonts": "https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap"
+  },
+  "recipe": {
+   "title": "centre",
+   "steps": "line",
+   "hero": "centre",
+   "strip": "boxed",
+   "layout": "two",
+   "main": [
+    "details"
+   ],
+   "aside": [
+    "addresses",
+    "next"
+   ]
+  },
+  "slots": []
+ },
+ {
+  "id": "d-free-order-complete-receipt-with-perks",
+  "kind": "order-complete",
+  "tier": "free",
+  "title": "Receipt with perks",
+  "theme": {
+   "id": "store-eighty",
+   "name": "Gloss"
+  },
+  "preview": "themes/demo-eighty/order-complete-02.html",
+  "style": {
+   "accent": "#0d94d2",
+   "hf": "Sora",
+   "bf": "Inter",
+   "fonts": "https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap"
+  },
+  "recipe": {
+   "title": "crumbs",
+   "hero": "centre",
+   "strip": "line",
+   "layout": "centred",
+   "main": [
+    "details",
+    "addresses",
+    "buttons",
+    "perks"
+   ]
+  },
+  "slots": []
+ }
+]

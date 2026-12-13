@@ -10,10 +10,13 @@
  * Pages:
  *   shopglut                     Dashboard        (dashboard)
  *   shopglut-modules             Modules          (modules)
- *   shopglut-{module}            Module: layouts list, or its Settings panel (layouts | panel)
+ *   shopglut-modules&category=X  Modules of one type: each type is a menu item (modules)
+ *   shopglut-{module}            Module: layouts list, or its Settings panel (layouts | panel), not in the menu
  *   shopglut-{module}&tab=settings  Module Settings panel                   (panel)
  *   shopglut-layout&layout_id=N  Layout editor    (panel)
  *   shopglut-settings            Global Settings  (panel)
+ *   shopglut-templates           Woo Themes, the template library (templates)
+ *   shopglut-setup               Store Setup: a Woo Theme, default Woo pages or the theme's own (templates)
  *   shopglut-tools               Tools            (tools)
  *   shopglut-pro                 Pro features     (app)
  *
@@ -29,6 +32,9 @@ class ShopGlut_Admin {
 
 	/** Top-level menu slug. */
 	const MENU = 'shopglut';
+
+	/** Modules with a second page that shows only their ready-made templates (shopglut-{module}-templates). */
+	const TEMPLATE_PAGES = array( 'product-swatches' );
 
 	/**
 	 * Single instance.
@@ -54,29 +60,107 @@ class ShopGlut_Admin {
 	 */
 	private function __construct() {
 		add_action( 'admin_menu', array( $this, 'register_menus' ) );
+		// Before the layout panel is built (priority 5), which needs the layout's ID.
+		add_action( 'admin_init', array( $this, 'resolve_layout_url' ), 1 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'admin_head', array( $this, 'menu_icon_styles' ) );
 		add_filter( 'admin_body_class', array( $this, 'body_class' ) );
 		add_filter( 'script_loader_tag', array( $this, 'module_attribute' ), 10, 2 );
 		add_filter( 'plugin_action_links_' . SHOPGLUT_BASENAME, array( $this, 'action_links' ) );
 		add_action( 'current_screen', array( $this, 'hidden_page_title' ) );
+		add_action( 'in_admin_header', array( $this, 'plain_page_header' ) );
 	}
 
 	/**
-	 * Hidden pages have no menu title, which WordPress uses for <title>: give the layout editor one.
+	 * ShopGlut pages whose content is plain PHP: they get the same header (and menu) as the others.
+	 *
+	 * @return string[] Page slugs.
+	 */
+	private function plain_pages() {
+		/**
+		 * Plain PHP admin pages shown under the ShopGlut header.
+		 *
+		 * @param string[] $pages Page slugs.
+		 */
+		return (array) apply_filters( 'shopglut_plain_admin_pages', array( 'shopglut-subscribers', 'shopglut-wishlist-setup', 'shopglut-wishlist-insights' ) );
+	}
+
+	/**
+	 * Header root of a plain PHP page, printed above the page content.
+	 *
+	 * @return void
+	 */
+	public function plain_page_header() {
+		if ( ! in_array( $this->page(), $this->plain_pages(), true ) ) {
+			return;
+		}
+		$this->print_chrome_css();
+		echo '<style>body.shopglut-admin-page #wpbody-content > .wrap { margin: 20px 28px 40px; }</style>';
+		echo '<div id="shopglut-root" class="sg-root"><div class="sg-skel-header"></div></div>';
+	}
+
+	/**
+	 * Hidden pages have no menu title, which WordPress uses for <title>: give the layout editor and the
+	 * module pages one.
 	 *
 	 * @return void
 	 */
 	public function hidden_page_title() {
-		if ( 'shopglut-layout' === $this->page() ) {
+		$page = $this->page();
+		if ( 'shopglut-layout' === $page ) {
 			$GLOBALS['title'] = __( 'Edit Layout', 'shopglut' ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Read by admin-header.php.
+			return;
 		}
+		$module = $this->page_module( $page );
+		if ( $module ) {
+			$GLOBALS['title'] = $module->get_info()['title']; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Read by admin-header.php.
+		}
+	}
+
+	/**
+	 * Module types, in menu order. Each one is a menu item that opens the Modules page filtered to it.
+	 *
+	 * Types without a module are left out.
+	 *
+	 * @return array Category key => label.
+	 */
+	public static function categories() {
+		$used = array();
+		foreach ( ShopGlut_Modules::instance()->all() as $module ) {
+			$used[ $module->get_info()['category'] ] = true;
+		}
+
+		/**
+		 * Module types shown in the WordPress menu and on the Modules page.
+		 *
+		 * @param array $categories Category key => label.
+		 */
+		$categories = (array) apply_filters(
+			'shopglut_module_categories',
+			array(
+				'builders'   => __( 'Page Builders', 'shopglut' ),
+				'product'    => __( 'Product Enhancements', 'shopglut' ),
+				'cart'       => __( 'Cart & Checkout', 'shopglut' ),
+				'engagement' => __( 'Engagement', 'shopglut' ),
+			)
+		);
+		return array_intersect_key( $categories, $used );
+	}
+
+	/**
+	 * Module type picked on the Modules page (?category=), or '' for all.
+	 *
+	 * @return string
+	 */
+	private function current_category() {
+		$category = isset( $_GET['category'] ) ? sanitize_key( wp_unslash( $_GET['category'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		return isset( self::categories()[ $category ] ) && ! in_array( $category, ShopGlut_Modules::locked_categories(), true ) ? $category : '';
 	}
 
 	/**
 	 * Capability for a part of ShopGlut.
 	 *
-	 * @param string $context menu | dashboard | modules | settings | tools | module:{id}.
+	 * @param string $context menu | dashboard | modules | templates | settings | tools | module:{id}.
 	 * @return string
 	 */
 	public static function cap( $context ) {
@@ -84,7 +168,7 @@ class ShopGlut_Admin {
 		 * Capability required for a part of ShopGlut.
 		 *
 		 * @param string $cap     Capability (manage_woocommerce).
-		 * @param string $context menu | dashboard | modules | settings | tools | module:{id}.
+		 * @param string $context menu | dashboard | modules | templates | settings | tools | module:{id}.
 		 */
 		return (string) apply_filters( 'shopglut_capability', 'manage_woocommerce', (string) $context );
 	}
@@ -110,6 +194,81 @@ class ShopGlut_Admin {
 	}
 
 	/**
+	 * Address of a layout's editor. A module with fixed templates (`template_url` in its info) names the
+	 * template instead of the layout; a second layout of the same template keeps its ID.
+	 *
+	 * @param array $layout Layout row.
+	 * @return string
+	 */
+	public static function layout_url( $layout ) {
+		$module = ShopGlut_Modules::instance()->get( $layout['module'] );
+		if ( $module && ! empty( $module->get_info()['template_url'] ) ) {
+			$templates = $module->get_templates();
+			$mine      = ShopGlut_Designs::layouts_by_template( $module );
+			if ( isset( $templates[ $layout['template'] ], $mine[ $layout['template'] ] ) && (int) $layout['id'] === $mine[ $layout['template'] ] ) {
+				return self::url(
+					'shopglut-layout',
+					array(
+						'module'   => $module->id(),
+						'template' => sanitize_title( $templates[ $layout['template'] ]['title'] ),
+					)
+				);
+			}
+		}
+		return self::url( 'shopglut-layout', array( 'layout_id' => (int) $layout['id'] ) );
+	}
+
+	/**
+	 * Open the editor by template name: find the template's saved copy, or make it. An address with the ID of
+	 * that copy is sent to the name.
+	 *
+	 * @return void
+	 */
+	public function resolve_layout_url() {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- only picks which layout the editor opens.
+		if ( wp_doing_ajax() || ! isset( $_GET['page'] ) || 'shopglut-layout' !== $_GET['page'] ) {
+			return;
+		}
+		if ( ! empty( $_GET['layout_id'] ) ) {
+			$layout = ShopGlut_Layouts::get( absint( $_GET['layout_id'] ) );
+			if ( $layout && 'GET' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) && false !== strpos( self::layout_url( $layout ), 'template=' ) ) {
+				wp_safe_redirect( self::layout_url( $layout ) );
+				exit;
+			}
+			return;
+		}
+		if ( ! isset( $_GET['module'], $_GET['template'] ) ) {
+			return;
+		}
+		$module = ShopGlut_Modules::instance()->get( sanitize_key( wp_unslash( $_GET['module'] ) ) );
+		if ( ! $module || empty( $module->get_info()['template_url'] ) || ! current_user_can( self::cap( 'module:' . $module->id() ) ) ) {
+			return;
+		}
+		$slug = sanitize_title( wp_unslash( $_GET['template'] ) );
+		// phpcs:enable
+		foreach ( $module->get_templates() as $id => $template ) {
+			if ( sanitize_title( $template['title'] ) !== $slug || $template['locked'] ) {
+				continue;
+			}
+			$mine = ShopGlut_Designs::layouts_by_template( $module );
+			$new  = $mine[ $id ] ?? (int) ShopGlut_Layouts::create(
+				$module->id(),
+				array(
+					'name'     => $template['title'],
+					'template' => $id,
+					'status'   => 'draft',
+					'settings' => apply_filters( 'shopglut_new_layout_settings', array(), $module, $id ),
+				)
+			);
+			if ( $new ) {
+				$_GET['layout_id']     = $new;
+				$_REQUEST['layout_id'] = $new;
+			}
+			return;
+		}
+	}
+
+	/**
 	 * Page slug of a module.
 	 *
 	 * @param string $module Module ID.
@@ -129,7 +288,15 @@ class ShopGlut_Admin {
 		if ( 0 !== strpos( $page, 'shopglut-' ) ) {
 			return null;
 		}
-		return ShopGlut_Modules::instance()->get( substr( $page, strlen( 'shopglut-' ) ) );
+		$id = substr( $page, strlen( 'shopglut-' ) );
+		// A module can have a second page that shows only its ready-made templates: shopglut-{module}-templates.
+		if ( ! ShopGlut_Modules::instance()->get( $id ) && '-templates' === substr( $id, -10 ) && strlen( $id ) > 10 ) {
+			$id = substr( $id, 0, -10 );
+			if ( ! in_array( $id, self::TEMPLATE_PAGES, true ) ) {
+				return null;
+			}
+		}
+		return ShopGlut_Modules::instance()->get( $id );
 	}
 
 	/**
@@ -142,17 +309,34 @@ class ShopGlut_Admin {
 
 		add_menu_page( __( 'ShopGlut', 'shopglut' ), __( 'ShopGlut', 'shopglut' ), self::cap( 'menu' ), self::MENU, array( $this, 'render_app' ), SHOPGLUT_URL . 'global-assets/images/logo-small.png', 56 );
 		add_submenu_page( self::MENU, __( 'Dashboard', 'shopglut' ), __( 'Dashboard', 'shopglut' ), self::cap( 'dashboard' ), self::MENU, array( $this, 'render_app' ) );
-		add_submenu_page( self::MENU, __( 'Modules', 'shopglut' ), __( 'Modules', 'shopglut' ), self::cap( 'modules' ), 'shopglut-modules', array( $this, 'render_app' ) );
+		add_submenu_page( self::MENU, __( 'Modules', 'shopglut' ), __( 'All Modules', 'shopglut' ), self::cap( 'modules' ), 'shopglut-modules', array( $this, 'render_app' ) );
 
+		// One menu item per module type: it opens the Modules page showing that type only.
+		$locked = ShopGlut_Modules::locked_categories();
+		foreach ( self::categories() as $category => $label ) {
+			// A blocked type stays in the menu, greyed out and without a link.
+			if ( in_array( $category, $locked, true ) ) {
+				add_submenu_page( self::MENU, $label, '<span class="sg-menu-locked" aria-disabled="true">' . esc_html( $label ) . '</span>', self::cap( 'modules' ), '#sg-locked-' . $category );
+				continue;
+			}
+			add_submenu_page( self::MENU, $label, $label, self::cap( 'modules' ), 'admin.php?page=shopglut-modules&category=' . $category );
+		}
+		add_submenu_page( self::MENU, __( 'Store Setup', 'shopglut' ), __( 'Store Setup', 'shopglut' ), self::cap( 'settings' ), ShopGlut_Setup::PAGE, array( $this, 'render_app' ) );
+		add_submenu_page( self::MENU, __( 'Woo Themes', 'shopglut' ), __( 'Woo Themes', 'shopglut' ), self::cap( 'templates' ), 'shopglut-templates', array( $this, 'render_app' ) );
+
+		// Module pages are reached from their type's page, so they stay out of the menu.
 		foreach ( $registry->all() as $id => $module ) {
 			if ( ! $registry->is_enabled( $id ) ) {
 				continue;
 			}
 			$info = $module->get_info();
-			if ( ! $info['layouts'] && ! $module->settings_sections() ) {
+			if ( ! $info['layouts'] && ! $module->has_settings() ) {
 				continue;
 			}
-			add_submenu_page( self::MENU, $info['title'], $info['title'], self::cap( 'module:' . $id ), self::module_slug( $id ), array( $this, 'render_module' ) );
+			add_submenu_page( '', $info['title'], '', self::cap( 'module:' . $id ), self::module_slug( $id ), array( $this, 'render_module' ) );
+			if ( in_array( $id, self::TEMPLATE_PAGES, true ) ) {
+				add_submenu_page( '', $info['title'], '', self::cap( 'module:' . $id ), self::module_slug( $id ) . '-templates', array( $this, 'render_module' ) );
+			}
 		}
 
 		/**
@@ -169,6 +353,9 @@ class ShopGlut_Admin {
 
 		if ( apply_filters( 'shopglut_show_pro_menu', ! shopglut_is_pro() ) ) {
 			add_submenu_page( self::MENU, __( 'ShopGlut Pro', 'shopglut' ), '<span style="color:#fbbf24">' . esc_html__( '⭐ Go Pro', 'shopglut' ) . '</span>', self::cap( 'menu' ), 'shopglut-pro', array( $this, 'render_app' ) );
+		} else {
+			// No menu item, but the "Pro Features" button of a module still opens its list.
+			add_submenu_page( '', __( 'Pro Features', 'shopglut' ), '', self::cap( 'menu' ), 'shopglut-pro', array( $this, 'render_app' ) );
 		}
 
 		// Hidden: layout editor.
@@ -181,7 +368,7 @@ class ShopGlut_Admin {
 	 * @return void
 	 */
 	public function menu_icon_styles() {
-		echo '<style>#toplevel_page_shopglut .wp-menu-image img{width:20px;height:20px;padding:7px 0 0;opacity:1}</style>';
+		echo '<style>#toplevel_page_shopglut .wp-menu-image img{width:20px;height:20px;padding:7px 0 0;opacity:1}#toplevel_page_shopglut a[href^="#sg-locked-"]{pointer-events:none;cursor:not-allowed;opacity:.4}</style>';
 	}
 
 	/**
@@ -193,7 +380,7 @@ class ShopGlut_Admin {
 	public function action_links( $links ) {
 		array_unshift( $links, '<a href="' . esc_url( self::url( self::MENU ) ) . '">' . esc_html__( 'Dashboard', 'shopglut' ) . '</a>' );
 		if ( ! shopglut_is_pro() ) {
-			$links[] = '<a href="' . esc_url( SHOPGLUT_UPGRADE_URL ) . '" target="_blank" rel="noopener" style="color:#7c3aed;font-weight:600">' . esc_html__( 'Go Pro', 'shopglut' ) . '</a>';
+			$links[] = '<a href="' . esc_url( SHOPGLUT_UPGRADE_URL ) . '" target="_blank" rel="noopener" style="color:#e94560;font-weight:600">' . esc_html__( 'Go Pro', 'shopglut' ) . '</a>';
 		}
 		return $links;
 	}
@@ -231,8 +418,13 @@ class ShopGlut_Admin {
 			'shopglut-settings' => 'panel',
 			'shopglut-layout'   => 'panel',
 			'shopglut-tools'    => 'tools',
+			'shopglut-templates' => 'templates',
+			// Store Setup is the Woo Themes screen with the other two choices above the themes.
+			ShopGlut_Setup::PAGE => 'templates',
 			'shopglut-pro'      => 'app',
 		);
+		// The panel app draws only the header, which is all a plain PHP page needs.
+		$map += array_fill_keys( $this->plain_pages(), 'panel' );
 		$module = $this->page_module( $page );
 		if ( $module ) {
 			$map[ $page ] = $this->module_shows_layouts( $module ) ? 'layouts' : 'panel';
@@ -301,11 +493,11 @@ class ShopGlut_Admin {
 		wp_enqueue_script( 'wp-i18n' );
 		wp_enqueue_script( 'wp-hooks' );
 		if ( file_exists( $file ) ) {
-			wp_enqueue_script( $handle, SHOPGLUT_URL . 'resources/' . $entry . '.js', array( 'wp-i18n', 'wp-hooks' ), SHOPGLUT_VERSION, true );
+			wp_enqueue_script( $handle, SHOPGLUT_URL . 'resources/' . $entry . '.js', array( 'react', 'react-dom', 'wp-i18n', 'wp-hooks' ), $this->asset_version( $entry . '.js' ), true );
 			wp_set_script_translations( $handle, 'shopglut', SHOPGLUT_PATH . 'languages' );
 		}
 		foreach ( $this->entry_css( $entry ) as $css ) {
-			wp_enqueue_style( 'shopglut-' . sanitize_key( pathinfo( $css, PATHINFO_FILENAME ) ), SHOPGLUT_URL . 'resources/' . $css, array(), SHOPGLUT_VERSION );
+			wp_enqueue_style( 'shopglut-' . sanitize_key( pathinfo( $css, PATHINFO_FILENAME ) ), SHOPGLUT_URL . 'resources/' . $css, array(), $this->asset_version( $css ) );
 		}
 
 		$panel = $this->current_panel();
@@ -326,6 +518,18 @@ class ShopGlut_Admin {
 		 * @param string $entry  App entry.
 		 */
 		do_action( 'shopglut_admin_enqueue_scripts', $page, $handle, $entry );
+	}
+
+	/**
+	 * Version of a built file. It changes on every build: without that, browsers keep an old entry script,
+	 * which loads old chunks, and some pages show an outdated header.
+	 *
+	 * @param string $path Path relative to resources/.
+	 * @return string
+	 */
+	private function asset_version( $path ) {
+		$file = SHOPGLUT_PATH . 'resources/' . $path;
+		return file_exists( $file ) ? SHOPGLUT_VERSION . '.' . filemtime( $file ) : SHOPGLUT_VERSION;
 	}
 
 	/**
@@ -377,9 +581,10 @@ class ShopGlut_Admin {
 				'layouts'      => (bool) $info['layouts'],
 				'layout_label' => $info['layout_label'],
 				'layouts_label' => $info['layouts_label'],
+				'wide_cards'   => (bool) $info['wide_cards'],
 				'pro'          => (bool) $info['pro'],
 				'enabled'      => $registry->is_enabled( $id ),
-				'has_settings' => ! empty( $module->settings_sections() ),
+				'has_settings' => $module->has_settings(),
 				'url'          => self::url( self::module_slug( $id ) ),
 				'settings_url' => self::url( self::module_slug( $id ), array( 'tab' => 'settings' ) ),
 			);
@@ -400,12 +605,19 @@ class ShopGlut_Admin {
 				'modules'   => self::url( 'shopglut-modules' ),
 				'settings'  => self::url( 'shopglut-settings' ),
 				'tools'     => self::url( 'shopglut-tools' ),
+				'templates' => self::url( 'shopglut-templates' ),
+				'setup'     => self::url( ShopGlut_Setup::PAGE ),
 				'pro'       => shopglut_is_pro() ? '' : self::url( 'shopglut-pro' ),
+				// Always set: the list of what Pro adds to a module.
+				'pro_page'  => self::url( 'shopglut-pro' ),
 				'layout'    => self::url( 'shopglut-layout' ),
 			),
 			'modules'       => $modules,
 			'module'        => '',
 			'tab'           => isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification
+			'category'      => $this->current_category(),
+			'categories'    => self::categories(),
+			'lockedCategories' => ShopGlut_Modules::locked_categories(),
 		);
 
 		$module = $this->page_module( $page );
@@ -426,7 +638,12 @@ class ShopGlut_Admin {
 					'template_title' => isset( $templates[ $layout['template'] ] ) ? $templates[ $layout['template'] ]['title'] : $layout['template'],
 					'status'         => $layout['status'],
 					'priority'       => $layout['priority'],
-					'preview_url'    => $mod ? (string) apply_filters( 'shopglut_layout_preview_url', '', $layout, $mod ) : '',
+					// Product designs set modules in the editor itself.
+					'module_areas'   => (bool) ShopGlut_Presentation::owned_areas( $layout['module'] ) && ! ShopGlut_Design_Modules::is_product_design( $layout ),
+					'is_design'      => ShopGlut_Designs::is_design( $layout['template'] ),
+					// A module with a templates page shows its look live above the settings, not as a picture of the original.
+					'original'       => isset( $templates[ $layout['template'] ] ) && ! in_array( $layout['module'], self::TEMPLATE_PAGES, true ) ? ShopGlut_Designs::original( $templates[ $layout['template'] ] ) : null,
+					'preview_url'    => $mod ? (string) apply_filters( 'shopglut_layout_preview_url', ShopGlut_Designs::preview_url( $layout ), $layout, $mod ) : '',
 				);
 			}
 		}
@@ -441,7 +658,7 @@ class ShopGlut_Admin {
 	 * @return string
 	 */
 	public function module_attribute( $tag, $handle ) {
-		$handles = apply_filters( 'shopglut_module_script_handles', array( 'shopglut-dashboard', 'shopglut-modules', 'shopglut-layouts', 'shopglut-panel', 'shopglut-tools', 'shopglut-app' ) );
+		$handles = apply_filters( 'shopglut_module_script_handles', array( 'shopglut-dashboard', 'shopglut-modules', 'shopglut-layouts', 'shopglut-panel', 'shopglut-tools', 'shopglut-templates', 'shopglut-app' ) );
 		if ( in_array( $handle, $handles, true ) && false === strpos( $tag, 'type="module"' ) ) {
 			$tag = str_replace( '<script ', '<script type="module" ', $tag );
 		}
@@ -553,15 +770,15 @@ class ShopGlut_Admin {
 			html.wp-toolbar { padding-top: 0 !important; }
 			#wpcontent { margin-left: 0 !important; padding-left: 0 !important; }
 			#wpbody-content { padding-bottom: 0 !important; }
-			body.shopglut-admin-page { background: #f4f5fa; }
-			.sg-skel-header { height: 60px; background: linear-gradient(135deg, #12101f 0%, #1e1638 55%, #2a1d52 100%); }
+			body.shopglut-admin-page { background: #f5f6fa; }
+			.sg-skel-header { height: 60px; background: #1a1a2e; }
 			.sg-skel-body { padding: 28px 28px 0; }
-			.sg-skel { background: linear-gradient(90deg, #ececf3 25%, #e2e2ec 50%, #ececf3 75%); background-size: 200% 100%; animation: sg-shimmer 1.4s infinite; border-radius: 8px; }
+			.sg-skel { background: #e8ecf1; animation: sg-pulse 1.4s ease-in-out infinite; border-radius: 8px; }
 			.sg-skel-title { width: 220px; height: 30px; margin-bottom: 10px; }
 			.sg-skel-sub { width: 360px; height: 16px; margin-bottom: 28px; }
 			.sg-skel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
 			.sg-skel-card { height: 150px; border-radius: 14px; }
-			@keyframes sg-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+			@keyframes sg-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 		</style>
 		<?php
 	}

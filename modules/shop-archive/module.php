@@ -36,28 +36,19 @@ class ShopGlut_Module_Shop_Archive extends ShopGlut_Module {
 			'layouts'      => true,
 			'layout_label' => __( 'Layout', 'shopglut' ),
 			'features'     => array(
-				__( '10 free product card templates', 'shopglut' ),
-				__( 'Grid / list views, columns per device, pagination styles', 'shopglut' ),
+				__( 'Ready shop page designs', 'shopglut' ),
+				__( 'Filters, sorting, columns and pagination', 'shopglut' ),
 				__( 'Separate layouts for the shop page, categories and tags', 'shopglut' ),
 			),
 			'pro_features' => array(
-				__( '9 more card templates (11 – 19)', 'shopglut' ),
+				__( 'Pro shop page designs', 'shopglut' ),
 				__( 'Load more and infinite scroll pagination', 'shopglut' ),
 			),
 		);
 	}
 
 	/**
-	 * Templates.
-	 *
-	 * @return array
-	 */
-	public function templates() {
-		return $this->numbered_templates( 19, 10, $this->url . 'images/shop-archive-%s.jpg' );
-	}
-
-	/**
-	 * Every template shares one set of options.
+	 * Options every shop design has besides its own sections.
 	 *
 	 * @param string $template Template ID.
 	 * @param array  $layout   Layout row.
@@ -68,7 +59,7 @@ class ShopGlut_Module_Shop_Archive extends ShopGlut_Module {
 	}
 
 	/**
-	 * Front end: product cards of the shop, category, tag and search pages.
+	 * Front end: the products a shop design leaves out.
 	 *
 	 * @return void
 	 */
@@ -76,8 +67,8 @@ class ShopGlut_Module_Shop_Archive extends ShopGlut_Module {
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			return;
 		}
-		require_once $this->dir . 'frontend/class-shopglut-shop-archive.php';
-		$GLOBALS['shopglut_shop_archive'] = new ShopGlut_Shop_Archive( $this->url );
+		require_once $this->dir . 'frontend/class-shopglut-shop-query.php';
+		new ShopGlut_Shop_Query();
 	}
 
 	/**

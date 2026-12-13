@@ -138,6 +138,7 @@ class ShopGlut_Layouts {
 			return false;
 		}
 		$id = (int) $wpdb->insert_id;
+		wp_cache_delete( 'active', self::CACHE );
 		do_action( 'shopglut_layout_created', $id, $module );
 		return $id;
 	}
@@ -244,7 +245,46 @@ class ShopGlut_Layouts {
 	}
 
 	/**
-	 * The active layout of a module that applies to a context (first match by priority).
+	 * How narrowly a layout is aimed: 0 the whole page type, 1 chosen categories or tags, 2 chosen products.
+	 *
+	 * @param array $layout Layout.
+	 * @return int
+	 */
+	public static function specificity( $layout ) {
+		$rules = (array) ( $layout['settings']['display'] ?? array() );
+		$apply = $rules['apply_to'] ?? 'all';
+		if ( 'products' === $apply ) {
+			return 2;
+		}
+		if ( 'all' !== $apply ) {
+			return 1;
+		}
+		// A swatch style for chosen attributes beats one for every attribute.
+		if ( 'product-swatches' === ( $layout['module'] ?? '' ) && ! empty( $rules['attributes'] ) ) {
+			return 1;
+		}
+		// Shop layouts name their categories in their own field.
+		return 'shop-archive' === ( $layout['module'] ?? '' ) && ! empty( $rules['categories'] ) && in_array( 'categories', (array) ( $rules['pages'] ?? array() ), true ) ? 1 : 0;
+	}
+
+	/**
+	 * Layouts in the order they are tried: the narrowest first, so a layout for chosen products or categories
+	 * overrides the page type's design (also a Woo Theme's, activated later). Equally narrow ones keep their
+	 * priority order.
+	 *
+	 * @param array $layouts Layouts, highest priority first.
+	 * @return array
+	 */
+	private static function narrowest_first( $layouts ) {
+		$groups = array( array(), array(), array() );
+		foreach ( $layouts as $layout ) {
+			$groups[ self::specificity( $layout ) ][] = $layout;
+		}
+		return array_merge( $groups[2], $groups[1], $groups[0] );
+	}
+
+	/**
+	 * The active layout of a module that applies to a context (narrowest, then highest priority).
 	 *
 	 * @param string $module  Module ID.
 	 * @param array  $context Context.
@@ -256,9 +296,9 @@ class ShopGlut_Layouts {
 			return null;
 		}
 		$templates = $mod->get_templates();
-		foreach ( self::active( $module ) as $layout ) {
-			// A Pro template stops applying when Pro is switched off.
-			if ( isset( $templates[ $layout['template'] ] ) && $templates[ $layout['template'] ]['locked'] ) {
+		foreach ( self::narrowest_first( self::active( $module ) ) as $layout ) {
+			// Neither does a layout of a removed template, and a Pro one stops when Pro is switched off.
+			if ( ! isset( $templates[ $layout['template'] ] ) || $templates[ $layout['template'] ]['locked'] ) {
 				continue;
 			}
 			if ( $mod->layout_matches( $layout, $context ) ) {

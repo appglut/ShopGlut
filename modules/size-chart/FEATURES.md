@@ -10,14 +10,7 @@
 - [x] Link opens the chart in a dialog
 
 ## Free: full
-- [ ] Many charts (own admin list): table editor with add / remove rows and columns, header row
-- [ ] Each chart: title, table, image ("how to measure"), notes below the table
-- [ ] Assign a chart to categories, tags or products; per-product override or "no chart"
-- [ ] Display: link + popup, extra product tab, or inline under add to cart
-- [ ] cm / inch switch, values converted automatically
-- [ ] Link style: text, button, icon; position (before / after add to cart, after variations)
-- [ ] 6 ready charts to start from (shirts, trousers, shoes EU/US/UK, kids, rings, bras)
-- [ ] Accessible dialog (focus trap, Esc, ARIA), responsive table with horizontal scroll
+Built 2026-11-30. The feature list, what was tested and what is missing: `COMPETITOR-COMPARISON.md`.
 
 ## Pro
 - [ ] Size finder: customer enters height, weight and fit → suggested size (rules per chart, no AI)

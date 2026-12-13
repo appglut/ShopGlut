@@ -42,6 +42,17 @@ ShopGlut_Schema::createSection( $AGWISHGLUT_WISHLIST_OPTIONS, array(
 	'fields' => array(
 
 		array(
+			'type' => 'notice',
+			'style' => 'info',
+			'content' => sprintf(
+				/* translators: 1: setup link, 2: blocks and REST note */
+				__( 'New here? %1$s (also imports YITH, TI, MoreConvert and WPC wishlists). %2$s', 'shopglut' ),
+				'<a href="' . esc_url( admin_url( 'admin.php?page=shopglut-wishlist-setup' ) ) . '">' . esc_html__( 'Run the one-step setup', 'shopglut' ) . '</a>',
+				esc_html__( 'Blocks: Wishlist, Wishlist Counter, Add to Wishlist Button, Most Wishlisted Products. REST API: /wp-json/shopglut/v1/wishlist.', 'shopglut' )
+			),
+		),
+
+		array(
 			'id' => 'wishlist-require-login',
 			'type' => 'switcher',
 			'title' => __( 'Require Login', 'shopglut' ),
@@ -92,6 +103,8 @@ ShopGlut_Schema::createSection( $AGWISHGLUT_WISHLIST_OPTIONS, array(
 			'type' => 'select',
 			'title' => esc_html__( 'Wishlist Page', 'shopglut' ),
 			'options' => 'pages',
+			// Without an empty choice a save would store the first page of the list (often Cart).
+			'placeholder' => esc_html__( 'Automatic (the page ShopGlut created)', 'shopglut' ),
 			'query_args' => array(
 				'posts_per_page' => -1, 
 			),
@@ -124,7 +137,14 @@ ShopGlut_Schema::createSection( $AGWISHGLUT_WISHLIST_OPTIONS, array(
 			'default' => 1,
 		),
 
-	   	array(
+	   	// The menu counter needs a WordPress menu; say so when the theme has none.
+		( ! wp_is_block_theme() && ! get_nav_menu_locations() ) ? array(
+			'type' => 'notice',
+			'style' => 'warning',
+			'content' => esc_html__( 'Your theme has no WordPress menu, so the menu counter cannot appear. Place [shopglut_wishlist_counter] or the Wishlist Counter block in your header, or switch on the Floating Wishlist Button.', 'shopglut' ),
+		) : array( 'type' => 'content', 'content' => '', 'class' => 'hidden' ),
+
+		array(
             'id' => 'wishlist-enable-menu-btn',
             'type' => 'switcher',
             'title' => __( 'Enable Menu Button', 'shopglut' ),
@@ -163,10 +183,18 @@ ShopGlut_Schema::createSection( $AGWISHGLUT_WISHLIST_OPTIONS, array(
             'id' => 'wishlist-page-account-page-name',
             'type' => 'text',
             'title' => __( 'Account Page Name', 'shopglut' ),
-            'desc' => __( 'After change Save again Settings > Permalinks', 'shopglut' ),
             'default' => __( 'My Wishlist', 'shopglut' ),
             'dependency' => [ 'wishlist-page-account-page', '==', '1' ],
         ),
+
+		array(
+			'id' => 'wishlist-account-endpoint',
+			'type' => 'text',
+			'title' => __( 'Account Tab Address', 'shopglut' ),
+			'desc' => __( 'The last part of the tab URL, for example /my-account/wishlist/. Permalinks refresh by themselves.', 'shopglut' ),
+			'default' => 'wishlist',
+			'dependency' => array( 'wishlist-page-account-page', '==', '1' ),
+		),
 
 		array(
 			'id' => 'wishlist-general-notification',
@@ -247,10 +275,197 @@ ShopGlut_Schema::createSection( $AGWISHGLUT_WISHLIST_OPTIONS, array(
 		array(
 			'id' => 'wishlist-general-outofstock',
 			'type' => 'switcher',
-			'title' => __( 'Hide Wishlist for Out of Stock', 'shopglut' ),
+			'title' => __( 'Hide the Button on Out-of-Stock Products', 'shopglut' ),
+			'desc' => __( 'Off: shoppers can save sold-out products and come back when they are in stock.', 'shopglut' ),
 			'text_on' => __( 'Yes', 'shopglut' ),
 			'text_off' => __( 'No', 'shopglut' ),
+			'default' => 0,
+		),
+
+		array(
+			'id' => 'wishlist-variations',
+			'type' => 'switcher',
+			'title' => __( 'Save the Chosen Variation', 'shopglut' ),
+			'desc' => __( 'On variable products the button saves the size, color … the shopper picked. Off: the main product is saved.', 'shopglut' ),
 			'default' => 1,
+		),
+
+		array(
+			'id' => 'wishlist-after-add',
+			'type' => 'select',
+			'title' => __( 'After Adding a Product', 'shopglut' ),
+			'options' => array(
+				'notify'   => __( 'Stay on the page (show the notification)', 'shopglut' ),
+				'redirect' => __( 'Go to the wishlist page', 'shopglut' ),
+			),
+			'default' => 'notify',
+		),
+
+		array(
+			'id' => 'wishlist-undo-remove',
+			'type' => 'switcher',
+			'title' => __( 'Undo After Removing', 'shopglut' ),
+			'desc' => __( 'Show an "Undo" button for a few seconds after a product is removed from the wishlist page.', 'shopglut' ),
+			'default' => 1,
+		),
+
+		array(
+			'id' => 'wishlist-show-product-count',
+			'type' => 'switcher',
+			'title' => __( 'Show How Many People Saved a Product', 'shopglut' ),
+			'desc' => __( 'Under the button on the product page, for example "12 people added this to their wishlist".', 'shopglut' ),
+			'default' => 0,
+		),
+
+		array(
+			'id' => 'wishlist-product-count-text',
+			'type' => 'text',
+			'title' => __( 'Product Count Text', 'shopglut' ),
+			'desc' => __( '{count} is replaced by the number.', 'shopglut' ),
+			'default' => __( '{count} people added this to their wishlist', 'shopglut' ),
+			'dependency' => array( 'wishlist-show-product-count', '==', 'true' ),
+		),
+
+		array(
+			'id' => 'wishlist-guest-notice',
+			'type' => 'switcher',
+			'title' => __( 'Ask Guests to Log In', 'shopglut' ),
+			'desc' => __( 'A notice with a login link on the wishlist page for visitors who are not logged in.', 'shopglut' ),
+			'default' => 1,
+		),
+
+		array(
+			'id' => 'wishlist-guest-notice-text',
+			'type' => 'text',
+			'title' => __( 'Guest Notice Text', 'shopglut' ),
+			'default' => __( 'Your wishlist is saved in this browser only.', 'shopglut' ),
+			'dependency' => array( 'wishlist-guest-notice', '==', 'true' ),
+		),
+
+		array(
+			'id' => 'wishlist-remove-on-purchase',
+			'type' => 'switcher',
+			'title' => __( 'Remove Products Once Bought', 'shopglut' ),
+			'desc' => __( 'When an order is paid, the bought products leave the customer\'s wishlists.', 'shopglut' ),
+			'default' => 0,
+		),
+
+		array(
+			'id' => 'wishlist-save-for-later',
+			'type' => 'switcher',
+			'title' => __( '"Save for Later" on the Cart Page', 'shopglut' ),
+			'desc' => __( 'A link under each cart item moves it to the wishlist (classic cart page).', 'shopglut' ),
+			'default' => 0,
+		),
+
+		array(
+			'id' => 'wishlist-save-for-later-text',
+			'type' => 'text',
+			'title' => __( 'Save for Later Text', 'shopglut' ),
+			'default' => __( 'Save for later', 'shopglut' ),
+			'dependency' => array( 'wishlist-save-for-later', '==', 'true' ),
+		),
+
+		array(
+			'id' => 'wishlist-ajax-state',
+			'type' => 'switcher',
+			'title' => __( 'Cache-Friendly Mode', 'shopglut' ),
+			'desc' => __( 'Load the button states and the counter after the page loads. Turn on when a page cache serves the same page to everyone.', 'shopglut' ),
+			'default' => 0,
+		),
+
+		array(
+			'id' => 'wishlist-custom-icon',
+			'type' => 'upload',
+			'title' => __( 'Upload a Button Icon', 'shopglut' ),
+			'desc' => __( 'Optional: an image (SVG or PNG) used instead of the icons chosen for each page.', 'shopglut' ),
+			'library' => 'image',
+			'default' => '',
+		),
+
+		array(
+			'id' => 'wishlist-custom-icon-added',
+			'type' => 'upload',
+			'title' => __( 'Upload the "Added" Icon', 'shopglut' ),
+			'desc' => __( 'Optional: shown once the product is in the wishlist. Empty: the icon above.', 'shopglut' ),
+			'library' => 'image',
+			'default' => '',
+		),
+
+		array(
+			'id' => 'wishlist-mini',
+			'type' => 'select',
+			'title' => __( 'Mini Wishlist', 'shopglut' ),
+			'desc' => __( 'Clicking the menu counter opens a small list of saved products instead of going to the wishlist page.', 'shopglut' ),
+			'options' => array(
+				'off'      => __( 'Off (go to the wishlist page)', 'shopglut' ),
+				'dropdown' => __( 'Dropdown under the counter', 'shopglut' ),
+				'drawer'   => __( 'Side drawer', 'shopglut' ),
+			),
+			'default' => 'off',
+		),
+
+		array(
+			'id' => 'wishlist-mini-open',
+			'type' => 'button_set',
+			'title' => __( 'Open the Dropdown On', 'shopglut' ),
+			'options' => array(
+				'click' => __( 'Click', 'shopglut' ),
+				'hover' => __( 'Hover', 'shopglut' ),
+			),
+			'default' => 'click',
+			'dependency' => array( 'wishlist-mini', '==', 'dropdown' ),
+		),
+
+		array(
+			'id' => 'wishlist-mini-title',
+			'type' => 'text',
+			'title' => __( 'Mini Wishlist Title', 'shopglut' ),
+			'default' => __( 'Your wishlist', 'shopglut' ),
+			'dependency' => array( 'wishlist-mini', 'any', 'dropdown,drawer' ),
+		),
+
+		array(
+			'id' => 'wishlist-mini-limit',
+			'type' => 'number',
+			'title' => __( 'Products in the Mini Wishlist', 'shopglut' ),
+			'default' => 8,
+			'dependency' => array( 'wishlist-mini', 'any', 'dropdown,drawer' ),
+		),
+
+		array(
+			'id' => 'wishlist-floating-button',
+			'type' => 'switcher',
+			'title' => __( 'Floating Wishlist Button', 'shopglut' ),
+			'desc' => __( 'A heart with the counter fixed in a corner of every page. It opens the drawer when the mini wishlist is on.', 'shopglut' ),
+			'default' => 0,
+		),
+
+		array(
+			'id' => 'wishlist-floating-position',
+			'type' => 'button_set',
+			'title' => __( 'Floating Button Corner', 'shopglut' ),
+			'options' => array(
+				'right' => __( 'Bottom right', 'shopglut' ),
+				'left'  => __( 'Bottom left', 'shopglut' ),
+			),
+			'default' => 'right',
+			'dependency' => array( 'wishlist-floating-button', '==', 'true' ),
+		),
+
+		array(
+			'id' => 'wishlist-button-classes',
+			'type' => 'text',
+			'title' => __( 'Extra Button CSS Classes', 'shopglut' ),
+			'desc' => __( 'For example "button alt" to use your theme\'s button style.', 'shopglut' ),
+			'default' => '',
+		),
+
+		array(
+			'id' => 'wishlist-custom-css',
+			'type' => 'textarea',
+			'title' => __( 'Custom CSS', 'shopglut' ),
+			'default' => '',
 		),
 
 
@@ -303,9 +518,9 @@ $option_titles = array(
 	'product-short-description' => __( 'Show Product Short Description', 'shopglut' ),
 	'product-sku' => __( 'Show Product SKU', 'shopglut' ),
 	'product-add-to-cart' => __( 'Show Product Add To Cart', 'shopglut' ),
-	'product-checkout' => __( 'Show Product Checkout', 'shopglut' ),
+	'product-checkout' => __( 'Show "Buy Now" Button', 'shopglut' ),
 	'product-date-added' => __( 'Show Product Date Added', 'shopglut' ),
-	'product-urgency' => __( 'Show Product Urgency', 'shopglut' ),
+	'product-urgency' => __( 'Show "Only X Left" (Low Stock)', 'shopglut' ),
 );
 
 foreach ( $wishlist_page_options as $option ) {
@@ -321,7 +536,7 @@ foreach ( $wishlist_page_options as $option ) {
 		'title' => $title,
 		'text_on' => __( 'Yes', 'shopglut' ),
 		'text_off' => __( 'No', 'shopglut' ),
-		'default' => '1',
+		'default' => in_array( $option, array( 'product-image', 'product-name', 'product-price', 'product-availability', 'product-date-added', 'product-add-to-cart' ), true ) ? '1' : '0',
 	);
 }
 
@@ -332,6 +547,117 @@ $wishlist_page_fields[] = array(
 	'fields'    => $sortable_fields,
 );
 
+
+$wishlist_page_fields = array_merge( array(
+	array(
+		'id' => 'wishlist-page-layout',
+		'type' => 'button_set',
+		'title' => __( 'Layout', 'shopglut' ),
+		'options' => array(
+			'table' => __( 'Table', 'shopglut' ),
+			'grid'  => __( 'Grid', 'shopglut' ),
+		),
+		'default' => 'table',
+	),
+	array(
+		'type' => 'subheading',
+		'content' => __( 'Columns (drag to reorder)', 'shopglut' ),
+	),
+), $wishlist_page_fields );
+
+$wishlist_page_fields[] = array(
+	'id' => 'wishlist-per-page',
+	'type' => 'number',
+	'title' => __( 'Products per Page', 'shopglut' ),
+	'desc' => __( '0 shows every product on one page.', 'shopglut' ),
+	'default' => 0,
+);
+
+$wishlist_page_fields[] = array(
+	'id' => 'wishlist-price-change-notice',
+	'type' => 'select',
+	'title' => __( 'Price Change Note', 'shopglut' ),
+	'desc' => __( 'Under the price, compare with the price when the product was added.', 'shopglut' ),
+	'options' => array(
+		'off'      => __( 'Off', 'shopglut' ),
+		'decrease' => __( 'When the price dropped', 'shopglut' ),
+		'increase' => __( 'When the price went up', 'shopglut' ),
+		'both'     => __( 'Both', 'shopglut' ),
+	),
+	'default' => 'decrease',
+);
+
+$wishlist_page_fields[] = array(
+	'id' => 'wishlist-urgency-threshold',
+	'type' => 'number',
+	'title' => __( 'Low Stock Threshold', 'shopglut' ),
+	'desc' => __( 'The "Only X left" column shows at this stock or below.', 'shopglut' ),
+	'default' => 5,
+);
+
+$wishlist_page_fields[] = array(
+	'id' => 'wishlist-bulk-actions',
+	'type' => 'switcher',
+	'title' => __( 'Checkboxes and Bulk Actions', 'shopglut' ),
+	'desc' => __( '"Add selected to cart" and "Remove selected".', 'shopglut' ),
+	'default' => 1,
+);
+
+$wishlist_page_fields[] = array(
+	'id' => 'wishlist-add-all-to-cart',
+	'type' => 'switcher',
+	'title' => __( '"Add All to Cart" Button', 'shopglut' ),
+	'default' => 1,
+);
+
+$wishlist_page_fields[] = array(
+	'id' => 'wishlist-add-all-text',
+	'type' => 'text',
+	'title' => __( '"Add All to Cart" Text', 'shopglut' ),
+	'default' => __( 'Add all to cart', 'shopglut' ),
+	'dependency' => array( 'wishlist-add-all-to-cart', '==', 'true' ),
+);
+
+$wishlist_page_fields[] = array(
+	'id' => 'wishlist-empty-button',
+	'type' => 'switcher',
+	'title' => __( '"Empty Wishlist" Button', 'shopglut' ),
+	'default' => 1,
+);
+
+$wishlist_page_fields[] = array(
+	'id' => 'wishlist-add-to-cart-text',
+	'type' => 'text',
+	'title' => __( 'Add to Cart Button Text', 'shopglut' ),
+	'default' => __( 'Add to cart', 'shopglut' ),
+);
+
+$wishlist_page_fields[] = array(
+	'id' => 'wishlist-after-add-to-cart',
+	'type' => 'select',
+	'title' => __( 'After Adding to the Cart', 'shopglut' ),
+	'options' => array(
+		'stay'     => __( 'Stay on the wishlist', 'shopglut' ),
+		'cart'     => __( 'Go to the cart', 'shopglut' ),
+		'checkout' => __( 'Go to checkout', 'shopglut' ),
+	),
+	'default' => 'stay',
+);
+
+$wishlist_page_fields[] = array(
+	'id' => 'wishlist-empty-text',
+	'type' => 'text',
+	'title' => __( 'Empty Wishlist Text', 'shopglut' ),
+	'default' => __( 'Your wishlist is empty.', 'shopglut' ),
+);
+
+$wishlist_page_fields[] = array(
+	'id' => 'wishlist-continue-url',
+	'type' => 'text',
+	'title' => __( '"Return to Shop" Link', 'shopglut' ),
+	'desc' => __( 'Leave empty for the shop page.', 'shopglut' ),
+	'default' => '',
+);
 
 $wishlist_page_fields[] = array(
 	'id' => 'wishlist-remove-if-add-to-cart',
@@ -413,9 +739,15 @@ ShopGlut_Schema::createSection( $AGWISHGLUT_WISHLIST_OPTIONS, array(
 			'options' => array(
 				'after-cart' => __( 'After Add To Cart Button', 'shopglut' ),
 				'before-cart' => __( 'Before Add To Cart Button', 'shopglut' ),
+				'before-title' => __( 'Above the Title', 'shopglut' ),
+				'after-title' => __( 'After the Title', 'shopglut' ),
+				'after-price' => __( 'After the Price', 'shopglut' ),
+				'after-excerpt' => __( 'After the Short Description', 'shopglut' ),
 				'after-product-meta' => __( 'After Product Meta', 'shopglut' ),
+				'shortcode' => __( 'Only Where I Put the Shortcode', 'shopglut' ),
 			),
 			'default' => 'after-cart',
+			'desc' => __( 'Shortcode: [shopglut_wishlist_button] (or [shopglut_wishlist_button id="123"]).', 'shopglut' ),
 			'dependency' => array( 'wishlist-enable-product-page', '==', 'true' ),
 		),
 
@@ -518,7 +850,8 @@ ShopGlut_Schema::createSection( $AGWISHGLUT_WISHLIST_OPTIONS, array(
 			'options' => array(
 				'after-cart' => __( 'After Add To Cart Button', 'shopglut' ),
 				'before-cart' => __( 'Before Add To Cart Button', 'shopglut' ),
-				'after-product-meta' => __( 'After Product Meta', 'shopglut' ),
+				'on-image' => __( 'Heart Icon on the Product Image', 'shopglut' ),
+				'shortcode' => __( 'None (Shortcode Only)', 'shopglut' ),
 			),
 			'default' => 'after-cart',
 			'dependency' => array( 'wishlist-enable-shop-page', '==', 'true' ),
@@ -627,7 +960,8 @@ ShopGlut_Schema::createSection( $AGWISHGLUT_WISHLIST_OPTIONS, array(
 			'options' => array(
 				'after-cart' => __( 'After Add To Cart Button', 'shopglut' ),
 				'before-cart' => __( 'Before Add To Cart Button', 'shopglut' ),
-				'after-product-meta' => __( 'After Product Meta', 'shopglut' ),
+				'on-image' => __( 'Heart Icon on the Product Image', 'shopglut' ),
+				'shortcode' => __( 'None (Shortcode Only)', 'shopglut' ),
 			),
 			'default' => 'after-cart',
 			'dependency' => array( 'wishlist-enable-archive-page', '==', 'true' ),
@@ -891,6 +1225,38 @@ ShopGlut_Schema::createSection( $AGWISHGLUT_WISHLIST_OPTIONS, array(
                 array( 'enable-telegram-share', '==', 'true' )
             ),
         ),
+
+		array(
+			'id' => 'wishlist-enable-pdf',
+			'type' => 'switcher',
+			'title' => __( 'Enable "PDF" Download', 'shopglut' ),
+			'desc' => __( 'The list with quantities, prices and links as a PDF file.', 'shopglut' ),
+			'default' => 1,
+		),
+
+		array(
+			'id' => 'wishlist-enable-copy-link',
+			'type' => 'switcher',
+			'title' => __( 'Enable "Copy Link" Button', 'shopglut' ),
+			'default' => 1,
+			'dependency' => array( 'enable-social-share', '==', 'true' ),
+		),
+
+		array(
+			'id' => 'enable-reddit-share',
+			'type' => 'switcher',
+			'title' => __( 'Enable Reddit Share', 'shopglut' ),
+			'default' => 0,
+			'dependency' => array( 'enable-social-share', '==', 'true' ),
+		),
+
+		array(
+			'id' => 'enable-vk-share',
+			'type' => 'switcher',
+			'title' => __( 'Enable VK Share', 'shopglut' ),
+			'default' => 0,
+			'dependency' => array( 'enable-social-share', '==', 'true' ),
+		),
 
         array(
             'id' => 'enable-email-share',
@@ -1766,6 +2132,80 @@ ShopGlut_Schema::createSection( $AGWISHGLUT_WISHLIST_OPTIONS, array(
 
 
 
+
+// Shortcodes reference tab: text only, nothing here is saved.
+$sg_wl_shortcode = static function ( $tag, $description, $params, $examples ) {
+	$html = '<p>' . esc_html( $description ) . '</p>';
+	if ( $params ) {
+		$html .= '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Parameter', 'shopglut' ) . '</th><th>' . esc_html__( 'Values', 'shopglut' ) . '</th><th>' . esc_html__( 'Default', 'shopglut' ) . '</th><th>' . esc_html__( 'What it does', 'shopglut' ) . '</th></tr></thead><tbody>';
+		foreach ( $params as $name => $param ) {
+			$html .= '<tr><td><code>' . esc_html( $name ) . '</code></td><td>' . esc_html( $param[0] ) . '</td><td>' . esc_html( $param[1] ) . '</td><td>' . esc_html( $param[2] ) . '</td></tr>';
+		}
+		$html .= '</tbody></table>';
+	} else {
+		$html .= '<p><em>' . esc_html__( 'This shortcode has no parameters.', 'shopglut' ) . '</em></p>';
+	}
+	$html .= '<p><strong>' . esc_html__( 'Usage', 'shopglut' ) . '</strong></p>';
+	foreach ( $examples as $example ) {
+		$html .= '<p><code style="user-select:all">' . esc_html( $example ) . '</code></p>';
+	}
+	return array(
+		array( 'type' => 'subheading', 'content' => '[' . $tag . ']' ),
+		array( 'type' => 'content', 'content' => $html ),
+	);
+};
+
+ShopGlut_Schema::createSection( $AGWISHGLUT_WISHLIST_OPTIONS, array(
+	'id' => 'shortcodes_tab',
+	'title' => __( 'Shortcodes', 'shopglut' ),
+	'icon' => 'fa fa-code',
+	'fields' => array_merge(
+		array(
+			array(
+				'type' => 'notice',
+				'style' => 'info',
+				'content' => esc_html__( 'Paste a shortcode into any page, post or Shortcode block. In a PHP theme file use: echo do_shortcode( \'[shopglut_wishlist]\' );', 'shopglut' ),
+			),
+		),
+		$sg_wl_shortcode(
+			'shopglut_wishlist',
+			__( 'The full wishlist: the products the visitor saved, as a table or grid (set under Wishlist Page). The older [wishglut_wishlist] shortcode does the same.', 'shopglut' ),
+			array(
+				'context' => array( 'page, account', 'page', __( 'Which set of page columns to use: those of the wishlist page or of the My Account tab.', 'shopglut' ) ),
+			),
+			array( '[shopglut_wishlist]', '[shopglut_wishlist context="account"]' )
+		),
+		$sg_wl_shortcode(
+			'shopglut_wishlist_button',
+			__( 'An "Add to wishlist" button, styled with the Product Page settings. It shows nothing if the ID is not a product, the product is not allowed a button (for example out of stock, when those are excluded) or the visitor may not use the wishlist.', 'shopglut' ),
+			array(
+				'id' => array( __( 'Product ID', 'shopglut' ), __( 'Current product', 'shopglut' ), __( 'The product to save. Needed outside a product page or product loop.', 'shopglut' ) ),
+			),
+			array( '[shopglut_wishlist_button]', '[shopglut_wishlist_button id="123"]' )
+		),
+		$sg_wl_shortcode(
+			'shopglut_wishlist_counter',
+			__( 'A link to the wishlist page with an icon and the number of saved products. Icon, text and count bubble follow the menu counter settings.', 'shopglut' ),
+			array(),
+			array( '[shopglut_wishlist_counter]' )
+		),
+		$sg_wl_shortcode(
+			'shopglut_popular_wishlist',
+			__( 'A product grid of the products saved in the most wishlists. It shows nothing until at least one product has been saved.', 'shopglut' ),
+			array(
+				'limit' => array( '1 - 24', '4', __( 'Number of products.', 'shopglut' ) ),
+				'columns' => array( __( 'Number', 'shopglut' ), '4', __( 'Products per row.', 'shopglut' ) ),
+			),
+			array( '[shopglut_popular_wishlist]', '[shopglut_popular_wishlist limit="8" columns="4"]' )
+		),
+		$sg_wl_shortcode(
+			'shopglut_wishlist_search',
+			__( 'Requires ShopGlut Pro. A search form that finds public wishlists by the customer\'s display name (at least 2 characters).', 'shopglut' ),
+			array(),
+			array( '[shopglut_wishlist_search]' )
+		)
+	),
+) );
 
 // Allow pro plugin to add settings
 

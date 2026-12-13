@@ -6,11 +6,12 @@
 	'use strict';
 
 	var cfg = window.shopglutPopups || {};
-	var root = document.querySelector( '.shopglut-popups' );
-	if ( ! root ) {
+	var all = document.querySelectorAll( '.shopglut-popup' );
+	if ( ! all.length ) {
 		return;
 	}
-	var maxOpen = parseInt( root.getAttribute( 'data-max' ), 10 ) || 1;
+	var root = document.querySelector( '.shopglut-popups' );
+	var maxOpen = ( root && parseInt( root.getAttribute( 'data-max' ), 10 ) ) || 1;
 	var opened = 0;
 	var lastFocus = null;
 
@@ -23,6 +24,17 @@
 		} catch ( e ) {
 			return null;
 		}
+	}
+
+	function count( id, what ) {
+		if ( ! cfg.ajax || ! navigator.sendBeacon ) {
+			return;
+		}
+		var data = new FormData();
+		data.append( 'action', 'shopglut_popup_count' );
+		data.append( 'popup', id );
+		data.append( 'what', what );
+		navigator.sendBeacon( cfg.ajax, data );
 	}
 
 	function device() {
@@ -58,6 +70,9 @@
 	}
 
 	function remember( c, done ) {
+		if ( done && c.count ) {
+			count( c.id, 'actions' );
+		}
 		var s = store( 'shopglut_popup_' + c.id ) || {};
 		s.closed = Date.now();
 		if ( done ) {
@@ -75,13 +90,27 @@
 		} );
 	}
 
+	/* A video loads when its popup opens and stops when it closes. */
+	function media( popup, on ) {
+		Array.prototype.forEach.call( popup.querySelectorAll( '[data-src]' ), function ( el ) {
+			if ( on ) {
+				el.setAttribute( 'src', el.getAttribute( 'data-src' ) );
+			} else {
+				el.removeAttribute( 'src' );
+				if ( el.load ) {
+					el.load();
+				}
+			}
+		} );
+	}
+
 	function open( popup, force ) {
 		var c = popup._cfg;
 		if ( popup.classList.contains( 'is-open' ) ) {
 			return;
 		}
 		var counts = 'bar' !== c.type;
-		if ( ! force && counts && opened >= maxOpen ) {
+		if ( ! force && ! c.gate && counts && opened >= maxOpen ) {
 			return;
 		}
 		if ( counts ) {
@@ -89,6 +118,11 @@
 		}
 		lastFocus = document.activeElement;
 		popup.hidden = false;
+		media( popup, true );
+		if ( c.count && ! popup._seen ) {
+			popup._seen = true;
+			count( c.id, 'views' );
+		}
 		var close = popup.querySelector( '.shopglut-popup-close' );
 		if ( close && c.closeDelay > 0 ) {
 			close.style.visibility = 'hidden';
@@ -124,6 +158,7 @@
 		}
 		var c = popup._cfg;
 		popup.classList.remove( 'is-open' );
+		media( popup, false );
 		setTimeout( function () {
 			popup.hidden = true;
 		}, 300 );
@@ -164,6 +199,22 @@
 				}
 			};
 			window.addEventListener( 'scroll', onScroll, { passive: true } );
+		} else if ( 'element' === c.openOn && c.view && window.IntersectionObserver ) {
+			var target = null;
+			try {
+				target = document.querySelector( c.view );
+			} catch ( e ) {}
+			if ( target ) {
+				var watch = new IntersectionObserver( function ( entries ) {
+					if ( entries.some( function ( x ) {
+						return x.isIntersecting;
+					} ) ) {
+						watch.disconnect();
+						open( popup );
+					}
+				} );
+				watch.observe( target );
+			}
 		} else if ( 'load' === c.openOn ) {
 			setTimeout( function () {
 				open( popup );
@@ -171,17 +222,49 @@
 		}
 	}
 
-	root.querySelectorAll( '.shopglut-popup' ).forEach( function ( popup ) {
+	/* For extensions: open a popup only if its frequency and device rules allow it. */
+	window.shopglutPopupsApi = {
+		open: function ( popup ) {
+			if ( popup._cfg && allowed( popup._cfg ) ) {
+				open( popup );
+			}
+		}
+	};
+
+	/* Popups in one test group: a visitor keeps seeing the same one. */
+	var groups = {};
+	Array.prototype.forEach.call( all, function ( popup ) {
 		try {
 			popup._cfg = JSON.parse( popup.getAttribute( 'data-config' ) );
 		} catch ( e ) {
 			return;
 		}
+		if ( popup._cfg.ab && ! popup._cfg.preview && ! popup.classList.contains( 'is-inline' ) ) {
+			( groups[ popup._cfg.ab ] = groups[ popup._cfg.ab ] || [] ).push( popup._cfg.id );
+		}
+	} );
+	Object.keys( groups ).forEach( function ( name ) {
+		var key = 'shopglut_ab_' + name;
+		var pick = store( key );
+		if ( groups[ name ].indexOf( pick ) === -1 ) {
+			pick = groups[ name ][ Math.floor( Math.random() * groups[ name ].length ) ];
+			store( key, pick );
+		}
+		groups[ name ] = pick;
+	} );
+
+	Array.prototype.forEach.call( all, function ( popup ) {
+		if ( ! popup._cfg ) {
+			return;
+		}
+		var inline = popup.classList.contains( 'is-inline' );
 		if ( popup._cfg.preview ) {
 			popup._cfg.openOn = 'load';
 			popup._cfg.delay = 0;
 		}
-		arm( popup );
+		if ( ! inline && ( ! popup._cfg.ab || popup._cfg.preview || groups[ popup._cfg.ab ] === popup._cfg.id ) ) {
+			arm( popup );
+		}
 
 		popup.addEventListener( 'click', function ( e ) {
 			var act = e.target.closest( '[data-action]' );
@@ -255,6 +338,7 @@
 					}
 					form.classList.add( 'is-done' );
 					remember( popup._cfg, true );
+					popup.dispatchEvent( new CustomEvent( 'shopglut:subscribed', { detail: r.data || {}, bubbles: true } ) );
 					if ( 'close' === popup._cfg.after ) {
 						setTimeout( function () {
 							shut( popup, true );
@@ -269,4 +353,5 @@
 			} );
 		}
 	} );
+	document.dispatchEvent( new CustomEvent( 'shopglut:popups-ready' ) );
 }() );

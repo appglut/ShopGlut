@@ -54,6 +54,7 @@ abstract class ShopGlut_Module {
 	 *     @type string $status     stable | beta | coming_soon.
 	 *     @type array  $features    Short feature list shown on the Modules page.
 	 *     @type array  $pro_features What ShopGlut Pro adds to this module.
+	 *     @type array  $pro_details  Optional full Pro list for the module's Pro view: array( title, items ) groups.
 	 *     @type string $layout_label Singular name of a layout (Layout, Badge, Filter …).
 	 *     @type string $layouts_label Plural name of layouts (Layouts, Badges, Filters …).
 	 * }
@@ -86,6 +87,15 @@ abstract class ShopGlut_Module {
 	}
 
 	/**
+	 * Whether the module needs a Settings page: it has settings of its own, or an add-on gives it some.
+	 *
+	 * @return bool
+	 */
+	public function has_settings() {
+		return (bool) apply_filters( 'shopglut_' . $this->id() . '_settings_sections', $this->settings_sections(), $this );
+	}
+
+	/**
 	 * Options of a layout in the layout editor.
 	 *
 	 * @param string $template Template ID.
@@ -115,6 +125,48 @@ abstract class ShopGlut_Module {
 	 */
 	public function layout_matches( $layout, $context ) {
 		return true;
+	}
+
+	/**
+	 * Areas of this module whose appearance a theme or page template may set (see ShopGlut_Presentation).
+	 *
+	 * @return array {
+	 *     @type array $areas      Area ID => title, desc, owners (builder modules whose layouts may set it),
+	 *                             fallback (area whose theme values it starts from), fields (key => label,
+	 *                             type state | select | text | color, options, inherit).
+	 *     @type array $page_types Library page type => area IDs a page design of that type can set.
+	 * }
+	 */
+	public function presentation() {
+		return array();
+	}
+
+	/**
+	 * Places of page designs this module fills (see ShopGlut_Slots).
+	 *
+	 * @return array Slot => callable( WC_Product|null $product, ShopGlut_Design_View $view, mixed $part ). It may echo or return HTML.
+	 */
+	public function design_slots() {
+		return array();
+	}
+
+	/**
+	 * Whether the module has something to show in a place, so the design can leave out its own version.
+	 *
+	 * @param string $slot Slot.
+	 * @return bool
+	 */
+	public function design_slot_ready( $slot ) {
+		return true;
+	}
+
+	/**
+	 * Builder modules: the layout that applies to the page being shown.
+	 *
+	 * @return array|null
+	 */
+	public function current_layout() {
+		return null;
 	}
 
 	/**
@@ -191,6 +243,23 @@ abstract class ShopGlut_Module {
 	}
 
 	/**
+	 * Give numbered templates a name and a line about their look.
+	 *
+	 * @param array $templates Templates.
+	 * @param array $names     number => array( title, description ).
+	 * @return array
+	 */
+	protected function named_templates( $templates, $names ) {
+		foreach ( $names as $n => $name ) {
+			if ( isset( $templates[ 'template' . $n ] ) ) {
+				$templates[ 'template' . $n ]['title']       = $name[0];
+				$templates[ 'template' . $n ]['description'] = $name[1];
+			}
+		}
+		return $templates;
+	}
+
+	/**
 	 * Info merged with defaults.
 	 *
 	 * @return array
@@ -208,8 +277,10 @@ abstract class ShopGlut_Module {
 				'status'       => 'stable',
 				'features'     => array(),
 				'pro_features' => array(),
+				'pro_details'  => array(),
 				'layout_label' => __( 'Layout', 'shopglut' ),
 				'layouts_label' => __( 'Layouts', 'shopglut' ),
+				'wide_cards'   => false,
 				'default_on'   => true,
 				'order'        => 500,
 			)
@@ -234,6 +305,11 @@ abstract class ShopGlut_Module {
 		$out = array();
 		foreach ( $templates as $id => $tpl ) {
 			$tpl          = wp_parse_args( $tpl, array( 'title' => $id, 'image' => '', 'pro' => false, 'description' => '' ) );
+			// A picture of the template as it draws (images/previews/{template}.jpg), when it has no other one.
+			$shot = 'images/previews/' . sanitize_file_name( $id ) . '.jpg';
+			if ( '' === $tpl['image'] && empty( $tpl['preview'] ) && $this->dir && is_readable( $this->dir . $shot ) ) {
+				$tpl['image'] = $this->url . $shot . '?v=' . filemtime( $this->dir . $shot );
+			}
 			$tpl['id']    = (string) $id;
 			$tpl['locked'] = $tpl['pro'] && ! shopglut_is_pro();
 			$out[ $id ]   = $tpl;

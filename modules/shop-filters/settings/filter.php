@@ -91,9 +91,31 @@ $shopglut_filter_designs    = SHOPGLUT_URL . 'modules/shop-filters/images/filter
 
 $shopglut_filter_item_fields = array(
 	array(
+		'id'      => 'filter-enabled',
+		'type'    => 'switcher',
+		'title'   => __( 'Show this filter', 'shopglut' ),
+		'default' => true,
+	),
+	array(
 		'id'    => 'accordion-title',
 		'type'  => 'text',
 		'title' => __( 'Filter title', 'shopglut' ),
+	),
+	array(
+		'id'      => 'filter-icon',
+		'type'    => 'select',
+		'title'   => __( 'Icon before the title', 'shopglut' ),
+		'options' => array(
+			''                        => __( 'None', 'shopglut' ),
+			'dashicons-category'      => __( 'Category', 'shopglut' ),
+			'dashicons-tag'           => __( 'Tag', 'shopglut' ),
+			'dashicons-money-alt'     => __( 'Money', 'shopglut' ),
+			'dashicons-star-filled'   => __( 'Star', 'shopglut' ),
+			'dashicons-art'           => __( 'Colour', 'shopglut' ),
+			'dashicons-search'        => __( 'Search', 'shopglut' ),
+			'dashicons-store'         => __( 'Store', 'shopglut' ),
+		),
+		'default' => '',
 	),
 	array(
 		'id'      => 'filter-type',
@@ -106,14 +128,38 @@ $shopglut_filter_item_fields = array(
 		'id'         => 'filter-term-appearance',
 		'type'       => 'image_select',
 		'title'      => __( 'Design', 'shopglut' ),
-		'options'    => array(
-			'check-list' => $shopglut_filter_designs . 'checkbox.png',
-			'radio'      => $shopglut_filter_designs . 'radio.png',
-			'dropdown'   => $shopglut_filter_designs . 'dropdown.png',
-			'button'     => $shopglut_filter_designs . 'button.png',
-		),
+		'options'    => ShopGlut_Filters_Appearance::pictures( 'term' ),
 		'default'    => 'check-list',
-		'dependency' => array( 'filter-type', 'any', 'product-categories,product-tags' ),
+		'dependency' => array( 'filter-type', 'any', 'product-categories,product-tags,product-brand' ),
+	),
+	// Own colors and pictures; without them the term's own, or a product picture, is used.
+	array(
+		'id'             => 'filter-product-product_cat-color',
+		'type'           => 'tax_color',
+		'title'          => __( 'Category colors', 'shopglut' ),
+		'product_option' => 'product_cat',
+		'dependency'     => array( array( 'filter-type', '==', 'product-categories' ), array( 'filter-term-appearance', 'any', implode( ',', ShopGlut_Filters_Appearance::COLOR ) ) ),
+	),
+	array(
+		'id'             => 'filter-product-product_cat-images',
+		'type'           => 'tax_images',
+		'title'          => __( 'Category pictures', 'shopglut' ),
+		'product_option' => 'product_cat',
+		'dependency'     => array( array( 'filter-type', '==', 'product-categories' ), array( 'filter-term-appearance', 'any', implode( ',', ShopGlut_Filters_Appearance::IMAGE ) ) ),
+	),
+	array(
+		'id'             => 'filter-product-product_tag-color',
+		'type'           => 'tax_color',
+		'title'          => __( 'Tag colors', 'shopglut' ),
+		'product_option' => 'product_tag',
+		'dependency'     => array( array( 'filter-type', '==', 'product-tags' ), array( 'filter-term-appearance', 'any', implode( ',', ShopGlut_Filters_Appearance::COLOR ) ) ),
+	),
+	array(
+		'id'             => 'filter-product-product_tag-images',
+		'type'           => 'tax_images',
+		'title'          => __( 'Tag pictures', 'shopglut' ),
+		'product_option' => 'product_tag',
+		'dependency'     => array( array( 'filter-type', '==', 'product-tags' ), array( 'filter-term-appearance', 'any', implode( ',', ShopGlut_Filters_Appearance::IMAGE ) ) ),
 	),
 	array(
 		'id'         => 'filter-query-type',
@@ -133,6 +179,7 @@ $shopglut_filter_item_fields = array(
 		'options'    => array(
 			'all'     => __( 'All', 'shopglut' ),
 			'include' => __( 'Only these', 'shopglut' ),
+			// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- A key of our own data, not a post query.
 			'exclude' => __( 'All except', 'shopglut' ),
 		),
 		'default'    => 'all',
@@ -165,6 +212,7 @@ $shopglut_filter_item_fields = array(
 		'options'    => array(
 			'all'     => __( 'All', 'shopglut' ),
 			'include' => __( 'Only these', 'shopglut' ),
+			// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- A key of our own data, not a post query.
 			'exclude' => __( 'All except', 'shopglut' ),
 		),
 		'default'    => 'all',
@@ -194,10 +242,7 @@ $shopglut_filter_item_fields = array(
 		'id'         => 'filter-product-price-appearance',
 		'type'       => 'image_select',
 		'title'      => __( 'Design', 'shopglut' ),
-		'options'    => array(
-			'price-range-slider' => $shopglut_filter_designs . 'normal-slider.png',
-			'price-range-radio'  => $shopglut_filter_designs . 'radio-slider.png',
-		),
+		'options'    => ShopGlut_Filters_Appearance::pictures( 'price' ),
 		'default'    => 'price-range-slider',
 		'dependency' => array( 'filter-type', '==', 'product-price' ),
 	),
@@ -206,7 +251,7 @@ $shopglut_filter_item_fields = array(
 		'type'       => 'number',
 		'title'      => __( 'Slider step', 'shopglut' ),
 		'default'    => 1,
-		'dependency' => array( 'filter-type|filter-product-price-appearance', '==|==', 'product-price|price-range-slider' ),
+		'dependency' => array( array( 'filter-type', '==', 'product-price' ), array( 'filter-product-price-appearance', 'any', 'price-range-slider,price-range-histogram,price-range-inputs' ) ),
 	),
 	array(
 		'id'         => 'filter-price-ranges',
@@ -214,18 +259,39 @@ $shopglut_filter_item_fields = array(
 		'title'      => __( 'Price ranges', 'shopglut' ),
 		'desc'       => __( 'One per line: min-max, e.g. 0-25. Leave the max empty for "and above": 100-', 'shopglut' ),
 		'default'    => "0-25\n25-50\n50-100\n100-",
-		'dependency' => array( 'filter-type|filter-product-price-appearance', '==|==', 'product-price|price-range-radio' ),
+		'dependency' => array( array( 'filter-type', '==', 'product-price' ), array( 'filter-product-price-appearance', 'any', 'price-range-radio,price-range-button,price-range-dropdown' ) ),
 	),
 	array(
 		'id'         => 'filter-product-rating-appearance',
 		'type'       => 'image_select',
 		'title'      => __( 'Design', 'shopglut' ),
-		'options'    => array(
-			'star-rating'     => $shopglut_filter_designs . 'star-rating.png',
-			'checkbox-rating' => $shopglut_filter_designs . 'checkbox-rating.png',
-		),
+		'options'    => ShopGlut_Filters_Appearance::pictures( 'rating' ),
 		'default'    => 'star-rating',
 		'dependency' => array( 'filter-type', '==', 'product-rating' ),
+	),
+	array(
+		'id'         => 'filter-stock-appearance',
+		'type'       => 'image_select',
+		'title'      => __( 'Design', 'shopglut' ),
+		'options'    => ShopGlut_Filters_Appearance::pictures( 'stock' ),
+		'default'    => 'check-list',
+		'dependency' => array( 'filter-type', '==', 'product-stock' ),
+	),
+	array(
+		'id'         => 'filter-onsale-appearance',
+		'type'       => 'image_select',
+		'title'      => __( 'Design', 'shopglut' ),
+		'options'    => ShopGlut_Filters_Appearance::pictures( 'sale' ),
+		'default'    => 'check-list',
+		'dependency' => array( 'filter-type', '==', 'product-onsale' ),
+	),
+	array(
+		'id'         => 'filter-orderby-appearance',
+		'type'       => 'image_select',
+		'title'      => __( 'Design', 'shopglut' ),
+		'options'    => ShopGlut_Filters_Appearance::pictures( 'sort' ),
+		'default'    => 'radio',
+		'dependency' => array( 'filter-type', '==', 'product-orderby' ),
 	),
 	array(
 		'id'         => 'filter-stock-options',
@@ -238,6 +304,58 @@ $shopglut_filter_item_fields = array(
 		),
 		'default'    => array( 'instock', 'onbackorder', 'outofstock' ),
 		'dependency' => array( 'filter-type', '==', 'product-stock' ),
+	),
+	array(
+		'id'         => 'filter-term-order',
+		'type'       => 'select',
+		'title'      => __( 'Order of the choices', 'shopglut' ),
+		'options'    => array(
+			''      => __( 'As in the module settings', 'shopglut' ),
+			'name'  => __( 'By name', 'shopglut' ),
+			'count' => __( 'Most products first', 'shopglut' ),
+		),
+		'default'    => '',
+		'dependency' => array( 'filter-type', 'any', implode( ',', $shopglut_filter_term_types ) ),
+	),
+	array(
+		'id'         => 'filter-term-limit',
+		'type'       => 'number',
+		'title'      => __( 'Choices before "Show more" (empty = module settings)', 'shopglut' ),
+		'default'    => '',
+		'dependency' => array( 'filter-type', 'any', implode( ',', $shopglut_filter_term_types ) ),
+	),
+	array(
+		'id'         => 'filter-search-placeholder',
+		'type'       => 'text',
+		'title'      => __( 'Text inside the search box', 'shopglut' ),
+		'default'    => '',
+		'dependency' => array( 'filter-type', '==', 'product-search' ),
+	),
+	array(
+		'id'         => 'filter-orderby-options',
+		'type'       => 'checkbox',
+		'title'      => __( 'Sort choices', 'shopglut' ),
+		'options'    => array(
+			'popularity' => __( 'Popularity', 'shopglut' ),
+			'rating'     => __( 'Average rating', 'shopglut' ),
+			'date'       => __( 'Newest', 'shopglut' ),
+			'price'      => __( 'Price: low to high', 'shopglut' ),
+			'price-desc' => __( 'Price: high to low', 'shopglut' ),
+		),
+		'default'    => array( 'popularity', 'rating', 'date', 'price', 'price-desc' ),
+		'dependency' => array( 'filter-type', '==', 'product-orderby' ),
+	),
+	array(
+		'id'         => 'filter-onsale-label',
+		'type'       => 'text',
+		'title'      => __( 'Checkbox text', 'shopglut' ),
+		'default'    => '',
+		'dependency' => array( 'filter-type', '==', 'product-onsale' ),
+	),
+	array(
+		'id'    => 'filter-accent',
+		'type'  => 'color',
+		'title' => __( 'Own accent color', 'shopglut' ),
 	),
 	array(
 		'id'      => 'filter-collapsed',
@@ -261,8 +379,10 @@ $shopglut_shopg_fields = array(
 				'fields' => array(
 					array(
 						'id' => 'shopg-filter-add-new',
-						'type' => 'repeater',
-						'button_title' => __( "Add New", 'shopglut' ),
+						'type' => 'group',
+						'button_title' => __( 'Add filter', 'shopglut' ),
+						'title_field' => 'shopg-filter-accordion.shopg-filter-sub-tabbed.accordion-title',
+						'item_title' => __( 'Filter', 'shopglut' ),
 						'fields' => array(
 
 							array(
@@ -270,7 +390,7 @@ $shopglut_shopg_fields = array(
 								'type' => 'accordion',
 								'accordions' => array(
 									array(
-										'title' => __( 'Title', 'shopglut' ),
+										'title' => __( 'Filter settings', 'shopglut' ),
 										'fields' => array(
 											array(
 												'id' => 'shopg-filter-sub-tabbed',
@@ -301,14 +421,14 @@ $shopglut_shopg_fields = array(
 																'id' => 'filter-content-bg-color',
 																'type' => 'color',
 																'title' => __( "Content Background Color", 'shopglut' ),
-																'default' => '#fff',
+																'default' => '',
 															),
 
 															array(
 																'id' => 'filter-content-font-color',
 																'type' => 'color',
 																'title' => __( "Content Font Color", 'shopglut' ),
-																'default' => '#000',
+																'default' => '',
 															),
 
 															array(
@@ -383,188 +503,30 @@ $shopglut_shopg_fields = array(
 					// ),
 
 					array(
-						'id' => 'filter-title-appearance',
-						'type' => 'image_select',
-						'title' => __( 'Filter Title Appearance', 'shopglut' ),
-						'desc' => __( 'First is Accordion Title, Second is Normal Title', 'shopglut' ),
+						'id' => 'filter-position',
+						'type' => 'button_set',
+						'title' => __( 'Position', 'shopglut' ),
+						'desc' => __( 'Above the products, or in a column beside them. On phones the filters are always above.', 'shopglut' ),
 						'options' => array(
-							'accordion-design' => SHOPGLUT_URL . 'modules/shop-filters/images/filterDesigns/title1.png',
-							'normal-design' => SHOPGLUT_URL . 'modules/shop-filters/images/filterDesigns/title2.png',
+							'top' => __( 'Above products', 'shopglut' ),
+							'left' => __( 'Left side', 'shopglut' ),
+							'right' => __( 'Right side', 'shopglut' ),
 						),
-						'default' => 'accordion-design'
+						'default' => 'top',
 					),
 
 					array(
-						'id' => 'filter-title-group',
+						'id' => 'sgf-style',
 						'type' => 'fieldset',
-						'title' => __( 'Choose Filter Title Options', 'shopglut' ),
+						'title' => __( 'Colors and corners (empty = as the template)', 'shopglut' ),
 						'fields' => array(
-
-							array(
-								'id' => 'filter-title-color-groups',
-								'type' => 'color_group',
-								'title' => __( 'Filter Title Color Options ', 'shopglut' ),
-								'options' => array(
-									'filter-title-bg-color' => __( 'Title Background Color ', 'shopglut' ),
-									'filter-title-color' => __( 'Title Color ', 'shopglut' ),
-									'filter-title-icon-color' => __( 'Title Icon Color ', 'shopglut' ),
-								)
-							),
-
-							array(
-								'id' => 'filter-title-close-icon',
-								'type' => 'icon',
-								'title' => __( 'Filter Accordion Close Icon', 'shopglut' ),
-								'dependency' => array( 'filter-title-appearance', '==', "accordion-design", 'true' ),
-								'default' => 'fa fa-angle-down',
-							),
-
-							array(
-								'id' => 'filter-title-expand-icon',
-								'type' => 'icon',
-								'title' => __( 'Filter Accordion Expand Icon', 'shopglut' ),
-								'dependency' => array( 'filter-title-appearance', '==', "accordion-design", 'true' ),
-								'default' => 'fa fa-angle-right',
-							),
-
-							array(
-								'id' => 'filter-title-icon',
-								'type' => 'icon',
-								'title' => __( 'Filter Title Icon', 'shopglut' ),
-								'dependency' => array( 'filter-title-appearance', '==', "normal-design", 'true' ),
-							),
-
-
-							array(
-								'id' => 'filter-title-border1',
-								'type' => 'border',
-								'title' => __( 'Filter Title Small Border', 'shopglut' ),
-								'right' => false,
-								'left' => false,
-								'top' => false,
-								'default' => array(
-									'bottom' => '1',
-									'style' => 'solid',
-									'color' => '#1e73be',
-									'unit' => 'px',
-								),
-								'dependency' => array( 'filter-title-appearance', '==', "normal-design", 'true' ),
-							),
-
-							
-
-							array(
-								'id' => 'filter-title-normal-design-hide',
-								'type' => 'checkbox',
-								'title' => __( 'Hide and Show ', 'shopglut' ),
-								'options' => array(
-									'hide-icon' => __( 'Hide Icon', 'shopglut' ),
-									'hide-small-border' => __( 'Hide Border', 'shopglut' ),
-								),
-								'dependency' => array( 'filter-title-appearance', '==', "normal-design", 'true' ),
-							),
-
-
+							array( 'id' => 'accent', 'type' => 'color', 'title' => __( 'Accent', 'shopglut' ) ),
+							array( 'id' => 'panel', 'type' => 'color', 'title' => __( 'Panel background', 'shopglut' ) ),
+							array( 'id' => 'card', 'type' => 'color', 'title' => __( 'Filter background', 'shopglut' ) ),
+							array( 'id' => 'text', 'type' => 'color', 'title' => __( 'Text', 'shopglut' ) ),
+							array( 'id' => 'radius', 'type' => 'number', 'title' => __( 'Corner radius (px)', 'shopglut' ) ),
 						),
 					),
-
-
-					// array(
-					// 	'id' => 'filter-position',
-					// 	'type' => 'button_set',
-					// 	'title' => __( 'Select Filter Position', 'shopglut' ),
-					// 	'options' => array(
-					// 		'left-side' => __( 'Left Side', 'shopglut' ),
-					// 		'right-side' => __( 'Right Side', 'shopglut' ),
-					// 		'top-position' => __( 'Horizontal Above Shop', 'shopglut' ),
-					// 	),
-					// 	'default' => 'left-side',
-					// ),
-
-					// array(
-					// 	'id' => 'filter-hide-stock-out',
-					// 	'type' => 'switcher',
-					// 	'title' => __( "Hide Stock Out Products", 'shopglut' ),
-					// 	'text_on' => __( 'Yes', 'shopglut' ),
-					// 	'text_off' => __( 'No', 'shopglut' ),
-					// 	'default' => false,
-					// ),
-
-					// array(
-					// 	'id' => 'filter-hide-on-devices',
-					// 	'type' => 'button_set',
-					// 	'title' => __( 'Hide Filters on Devices', 'shopglut' ),
-					// 	'options' => array(
-					// 		'no-device' => __( 'No Device', 'shopglut' ),
-					// 		'mobile' => __( 'Mobile', 'shopglut' ),
-					// 		'tablet' => __( 'Tablet', 'shopglut' ),
-					// 		'Desktop' => __( 'Desktop', 'shopglut' ),
-
-
-					// 	),
-					// 	'default' => 'no-device',
-					// ),
-
-					array(
-						'id' => 'filter-number-products-show',
-						'type' => 'number',
-						'title' => __( "Number of Products to show", 'shopglut' ),
-						'default' => 20,
-					),
-
-					// array(
-					// 	'id' => 'filter-pagination-style',
-					// 	'type' => 'select',
-					// 	'title' => __( 'Filter Result Pagination', 'shopglut' ),
-					// 	'options' => array(
-					// 		'numbers' => __( 'Number Pagination (Default)', 'shopglut' ),
-					// 		'loadmore' => __( 'Load More Button', 'shopglut' ),
-					// 		'infinite' => __( 'Infinite Scroll', 'shopglut' ),
-					// 	),
-					// 	'default' => 'numbers',
-					// ),
-
-					// array(
-					// 	'id' => 'filter-loading-content-show-options',
-					// 	'type' => 'button_set',
-					// 	'title' => __( 'Show Loading', 'shopglut' ),
-					// 	'options' => array(
-					// 		'no-loading' => __( 'No Loading Effect', 'shopglut' ),
-					// 		'image-loading' => __( 'Loading with Image Effect ', 'shopglut' ),
-					// 		'text-loading' => __( 'Loading with Text Effect ', 'shopglut' ),
-					// 	),
-					// 	'default' => 'no-loading'
-					// ),
-
-					// array(
-					// 	'id' => 'filter-loading-image',
-					// 	'type' => 'media',
-					// 	'title' => __( "Loading Image", 'shopglut' ),
-					// 	'preview' => true,
-					// 	'dependency' => array( 'filter-loading-content-show-options', '==', "image-loading" ),
-					// ),
-
-
-					// array(
-					// 	'id' => 'filter-loading-text',
-					// 	'type' => 'text',
-					// 	'title' => __( "Loading Text", 'shopglut' ),
-					// 	'dependency' => array( 'filter-loading-content-show-options', '==', "text-loading" ),
-					// ),
-
-					// array(
-					// 	'id' => 'filter-loading-image-border',
-					// 	'type' => 'border',
-					// 	'title' => __( "Loading Image Border", 'shopglut' ),
-					// 	'dependency' => array( 'filter-loading-content-show-options', '==', "image-loading" ),
-					// ),
-
-					// array(
-					// 	'id' => 'filter-loading-text-border',
-					// 	'type' => 'border',
-					// 	'title' => __( "Loading Text Border", 'shopglut' ),
-					// 	'dependency' => array( 'filter-loading-content-show-options', '==', "text-loading" ),
-					// ),
 
 					array(
 						'id' => 'filter-apply-button-text',
@@ -598,6 +560,15 @@ $shopglut_shopg_fields = array(
 );
 
 
+// More settings after "Position" (ShopGlut Pro: sidebar width, sticky sidebar).
+$shopglut_filter_more = (array) apply_filters( 'shopglut_filter_position_fields', array() );
+foreach ( $shopglut_shopg_fields[0]['tabs'][1]['fields'] as $shopglut_filter_at => $shopglut_filter_field ) {
+	if ( 'filter-position' === ( $shopglut_filter_field['id'] ?? '' ) ) {
+		array_splice( $shopglut_shopg_fields[0]['tabs'][1]['fields'], $shopglut_filter_at + 1, 0, $shopglut_filter_more );
+		break;
+	}
+}
+
 // Loop through attributes and add include/exclude fields for each attribute
 if ( ! empty( $shopglut_shopg_attribute_taxonomies ) ) {
 	foreach ( $shopglut_shopg_attribute_taxonomies as $shopglut_shopg_attribute ) {
@@ -610,16 +581,7 @@ if ( ! empty( $shopglut_shopg_attribute_taxonomies ) ) {
 				'type' => 'image_select',
 				/* translators: %s: Attribute label (e.g., 'Color', 'Size') */
 				'title' => sprintf( __( '%s Appearance', 'shopglut' ), $shopglut_shopg_attribute_label ),
-				'options' => array(
-					'check-list' => SHOPGLUT_URL . 'modules/shop-filters/images/filterDesigns/checkbox.png',
-					'radio' => SHOPGLUT_URL . 'modules/shop-filters/images/filterDesigns/radio.png',
-					'dropdown' => SHOPGLUT_URL . 'modules/shop-filters/images/filterDesigns/dropdown.png',
-					'grid' => SHOPGLUT_URL . 'modules/shop-filters/images/filterDesigns/grid.png',
-					'button' => SHOPGLUT_URL . 'modules/shop-filters/images/filterDesigns/button.png',
-					'cloud' => SHOPGLUT_URL . 'modules/shop-filters/images/filterDesigns/cloud.png',
-					'color' => SHOPGLUT_URL . 'modules/shop-filters/images/filterDesigns/color.png',
-					'image' => SHOPGLUT_URL . 'modules/shop-filters/images/filterDesigns/image.png'
-				),
+				'options' => ShopGlut_Filters_Appearance::pictures( 'term' ),
 				'default' => 'check-list',
 				'dependency' => array( 'filter-type', '==', $shopglut_shopg_attribute_name ),
 			);
@@ -633,7 +595,7 @@ if ( ! empty( $shopglut_shopg_attribute_taxonomies ) ) {
 				'product_option' => $shopglut_shopg_attribute_name,
 				'dependency' => array(
 					array( 'filter-type', '==', $shopglut_shopg_attribute_name ),
-					array( 'filter-' . $shopglut_shopg_attribute_name . '-appearance', '==', 'image' ),
+					array( 'filter-' . $shopglut_shopg_attribute_name . '-appearance', 'any', implode( ',', ShopGlut_Filters_Appearance::IMAGE ) ),
 				),
 			);
 
@@ -646,7 +608,7 @@ if ( ! empty( $shopglut_shopg_attribute_taxonomies ) ) {
 				'product_option' => $shopglut_shopg_attribute_name,
 				'dependency' => array(
 					array( 'filter-type', '==', $shopglut_shopg_attribute_name ),
-					array( 'filter-' . $shopglut_shopg_attribute_name . '-appearance', '==', 'color' ),
+					array( 'filter-' . $shopglut_shopg_attribute_name . '-appearance', 'any', implode( ',', ShopGlut_Filters_Appearance::COLOR ) ),
 				),
 			);
 

@@ -1,0 +1,79 @@
+[
+ {
+  "id": "d-pro-cart-delivery-offers-and-totals-columns",
+  "kind": "cart",
+  "tier": "pro",
+  "title": "Delivery, offers and totals columns",
+  "theme": {
+   "id": "store-eighteen",
+   "name": "Sugarloaf"
+  },
+  "preview": "themes/demo-eighteen/cart-02.html"
+ },
+ {
+  "id": "d-pro-cart-big-step-tabs-stacked-totals",
+  "kind": "cart",
+  "tier": "pro",
+  "title": "Big step tabs, stacked totals",
+  "theme": {
+   "id": "store-four",
+   "name": "Oakmere"
+  },
+  "preview": "themes/demo-four/cart-12.html"
+ },
+ {
+  "id": "d-pro-checkout-express-buttons-first",
+  "kind": "checkout",
+  "tier": "pro",
+  "title": "Express buttons first",
+  "theme": {
+   "id": "store-eighteen",
+   "name": "Sugarloaf"
+  },
+  "preview": "themes/demo-eighteen/checkout-02.html"
+ },
+ {
+  "id": "d-pro-checkout-split-screen-with-accordion-payment",
+  "kind": "checkout",
+  "tier": "pro",
+  "title": "Split screen with accordion payment",
+  "theme": {
+   "id": "store-four",
+   "name": "Oakmere"
+  },
+  "preview": "themes/demo-four/checkout-12.html"
+ },
+ {
+  "id": "d-pro-my-account-profile-banner-dashboard",
+  "kind": "my-account",
+  "tier": "pro",
+  "title": "Profile banner dashboard",
+  "theme": {
+   "id": "store-eighteen",
+   "name": "Sugarloaf"
+  },
+  "preview": "themes/demo-eighteen/my-account-03.html"
+ },
+ {
+  "id": "d-pro-order-complete-three-summary-columns",
+  "kind": "order-complete",
+  "tier": "pro",
+  "title": "Three summary columns",
+  "theme": {
+   "id": "store-eighteen",
+   "name": "Sugarloaf"
+  },
+  "preview": "themes/demo-eighteen/order-complete-02.html"
+ },
+ {
+  "id": "d-pro-order-complete-dark-boutique-thank-you",
+  "kind": "order-complete",
+  "tier": "pro",
+  "title": "Dark boutique thank-you",
+  "theme": {
+   "id": "store-four",
+   "name": "Oakmere"
+  },
+  "preview": "themes/demo-four/order-complete-12.html"
+ }
+]

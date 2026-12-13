@@ -764,3 +764,59 @@ ShopGlut_Schema::createSection( $SIDERCART_GLUT_MINICART_OPTIONS, array(
 
 // Allow pro plugin to add settings
 do_action( 'sidercart_glut_pro_settings', $SIDERCART_GLUT_MINICART_OPTIONS );  // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+
+ShopGlut_Schema::createSection(
+	$SIDERCART_GLUT_MINICART_OPTIONS,
+	array(
+		'title'  => __( 'Free shipping and suggestions', 'shopglut' ),
+		'fields' => array(
+			array( 'id' => 'shipping-bar', 'type' => 'switcher', 'title' => __( 'Free shipping progress bar', 'shopglut' ), 'default' => 0 ),
+			array( 'id' => 'shipping-bar-amount', 'type' => 'text', 'title' => __( 'Free shipping from (empty = use your WooCommerce free shipping method)', 'shopglut' ), 'default' => '' ),
+			array( 'id' => 'shipping-bar-text', 'type' => 'text', 'title' => __( 'Text before the goal: {amount}', 'shopglut' ), 'default' => 'Add {amount} more for free shipping.' ),
+			array( 'id' => 'shipping-bar-done', 'type' => 'text', 'title' => __( 'Text at the goal', 'shopglut' ), 'default' => 'You have free shipping!' ),
+			array( 'id' => 'goals-more', 'type' => 'textarea', 'title' => __( 'More goals on the bar, one per line: amount | text before ({amount}) | text when reached', 'shopglut' ), 'default' => '', 'desc' => __( 'The bar only announces rewards. Create the matching coupon, discount or shipping rule yourself.', 'shopglut' ) ),
+			array( 'id' => 'celebrate', 'type' => 'switcher', 'title' => __( 'Confetti when a goal is reached', 'shopglut' ), 'default' => 0 ),
+			array( 'id' => 'suggestions', 'type' => 'switcher', 'title' => __( 'Suggest products', 'shopglut' ), 'default' => 0 ),
+			array( 'id' => 'suggestions-source', 'type' => 'select', 'title' => __( 'Which products', 'shopglut' ), 'options' => array( 'cross' => __( 'Cross-sells of what is in the cart', 'shopglut' ), 'up' => __( 'Up-sells of what is in the cart', 'shopglut' ), 'related' => __( 'Related products', 'shopglut' ), 'recent' => __( 'Newest products', 'shopglut' ), 'featured' => __( 'Featured products', 'shopglut' ), 'sale' => __( 'Products on sale', 'shopglut' ), 'random' => __( 'Random products', 'shopglut' ) ), 'default' => 'cross' ),
+			array( 'id' => 'suggestions-empty', 'type' => 'switcher', 'title' => __( 'Also suggest in an empty cart', 'shopglut' ), 'default' => 0 ),
+			array( 'id' => 'suggestions-title', 'type' => 'text', 'title' => __( 'Suggestions heading', 'shopglut' ), 'default' => 'You may also like' ),
+			array( 'id' => 'suggestions-count', 'type' => 'number', 'title' => __( 'Most suggestions (1 to 6)', 'shopglut' ), 'default' => 3 ),
+		),
+	)
+);
+
+ShopGlut_Schema::createSection(
+	$SIDERCART_GLUT_MINICART_OPTIONS,
+	array(
+		'title'  => __( 'Texts, rows and pages', 'shopglut' ),
+		'fields' => array(
+			array( 'id' => 'layout', 'type' => 'select', 'title' => __( 'Cart layout', 'shopglut' ), 'options' => array( 'drawer' => __( 'Drawer from the side', 'shopglut' ), 'popup' => __( 'Window in the middle', 'shopglut' ) ), 'default' => 'drawer' ),
+			array( 'id' => 'header-title', 'type' => 'text', 'title' => __( 'Cart heading (empty = Shopping Cart)', 'shopglut' ), 'default' => '' ),
+			array( 'id' => 'checkout-button-label', 'type' => 'text', 'title' => __( 'Checkout button text', 'shopglut' ), 'default' => '' ),
+			array( 'id' => 'show-view-cart', 'type' => 'switcher', 'title' => __( 'Also show a View Cart button', 'shopglut' ), 'default' => 0 ),
+			array( 'id' => 'view-cart-label', 'type' => 'text', 'title' => __( 'View Cart button text', 'shopglut' ), 'default' => '' ),
+			array( 'id' => 'continue-label', 'type' => 'text', 'title' => __( 'Continue Shopping button text', 'shopglut' ), 'default' => '' ),
+			array( 'id' => 'continue-url', 'type' => 'text', 'title' => __( 'Continue Shopping goes to (empty = close the cart)', 'shopglut' ), 'default' => '' ),
+			array( 'id' => 'price-mode', 'type' => 'select', 'title' => __( 'Price on each line', 'shopglut' ), 'options' => array( 'unit' => __( 'Price of one', 'shopglut' ), 'line' => __( 'Total of the line', 'shopglut' ) ), 'default' => 'unit' ),
+			array( 'id' => 'strike-price', 'type' => 'switcher', 'title' => __( 'Cross out the regular price of sale items', 'shopglut' ), 'default' => 0 ),
+			array( 'id' => 'item-link', 'type' => 'select', 'title' => __( 'Clicking a product', 'shopglut' ), 'options' => array( 'same' => __( 'Opens it', 'shopglut' ), 'new' => __( 'Opens it in a new tab', 'shopglut' ), 'none' => __( 'Does nothing', 'shopglut' ) ), 'default' => 'same' ),
+			array( 'id' => 'reverse-items', 'type' => 'switcher', 'title' => __( 'Newest item first', 'shopglut' ), 'default' => 0 ),
+			array( 'id' => 'show-shipping-line', 'type' => 'switcher', 'title' => __( 'Show the shipping cost', 'shopglut' ), 'default' => 0 ),
+			array( 'id' => 'show-tax-line', 'type' => 'switcher', 'title' => __( 'Show the tax', 'shopglut' ), 'default' => 0 ),
+			array( 'id' => 'show-total-line', 'type' => 'switcher', 'title' => __( 'Show the total under the subtotal', 'shopglut' ), 'default' => 0 ),
+			array( 'id' => 'coupon-list', 'type' => 'text', 'title' => __( 'Coupon codes to offer in the cart (comma separated)', 'shopglut' ), 'default' => '' ),
+			array( 'id' => 'confirm-remove', 'type' => 'switcher', 'title' => __( 'Ask before removing an item', 'shopglut' ), 'default' => 1 ),
+			array( 'id' => 'confirm-empty', 'type' => 'switcher', 'title' => __( 'Ask before emptying the cart', 'shopglut' ), 'default' => 1 ),
+			array( 'id' => 'ajax-product-page', 'type' => 'switcher', 'title' => __( 'Add to cart on product pages without reloading', 'shopglut' ), 'default' => 0 ),
+			array( 'id' => 'menu-location', 'type' => 'text', 'title' => __( 'Theme menu that gets the cart item (empty = primary)', 'shopglut' ), 'default' => '' ),
+			array( 'id' => 'menu-display', 'type' => 'select', 'title' => __( 'The menu item shows', 'shopglut' ), 'options' => array( 'count' => __( 'Icon and number of items', 'shopglut' ), 'total' => __( 'Icon and total', 'shopglut' ), 'both' => __( 'Icon, number and total', 'shopglut' ) ), 'default' => 'count' ),
+			array( 'id' => 'menu-hide-empty', 'type' => 'switcher', 'title' => __( 'Hide the menu item while the cart is empty', 'shopglut' ), 'default' => 0 ),
+			array( 'id' => 'hide-on-cart', 'type' => 'switcher', 'title' => __( 'Hide on the cart page', 'shopglut' ), 'default' => 0 ),
+			array( 'id' => 'hide-on-checkout', 'type' => 'switcher', 'title' => __( 'Hide on the checkout page', 'shopglut' ), 'default' => 0 ),
+			array( 'id' => 'hide-on-ids', 'type' => 'text', 'title' => __( 'Hide on these page or product IDs', 'shopglut' ), 'default' => '' ),
+			array( 'id' => 'hide-on-mobile', 'type' => 'switcher', 'title' => __( 'Hide the floating and menu icons on phones', 'shopglut' ), 'default' => 0 ),
+			array( 'id' => 'hide-on-desktop', 'type' => 'switcher', 'title' => __( 'Hide the floating and menu icons on computers', 'shopglut' ), 'default' => 0 ),
+		),
+	)
+);
+

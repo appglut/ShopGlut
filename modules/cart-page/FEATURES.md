@@ -1,5 +1,8 @@
 # Cart Page Builder: Feature Spec
 
+> **2026-11-29:** the numbered templates of this builder were deleted (code, settings and pictures). It uses page
+> designs only. Anything below about numbered templates is history; the feature items are still a wish list.
+
 - **ID**: `cart-page`
 - **Type**: builder. One active layout replaces the WooCommerce cart page.
 - **Templates**: Free 1–3, Pro 4–5. All five share the same schema.

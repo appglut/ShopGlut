@@ -8,6 +8,7 @@
     email manager and scheduler, SMS, PDF, return visitor, subscriptions, counter widgets, social table,
     cart features and table features.
 - **Benchmarked against**: YITH Wishlist (400k), TI Wishlist (100k), WPC Smart Wishlist (100k).
+- **Status (2026-11-16)**: see `COMPETITOR-COMPARISON.md`. It compares all 18 installed wishlist plugins and shows what is built (free and `shopglut-pro/modules/wishlist/`) and what is still to do.
 
 Tags: **[S]** the option exists in the schema · **[N]** new · **[O]** old code can be ported.
 

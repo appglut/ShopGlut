@@ -1,10 +1,12 @@
 <?php
 /**
- * Product Table: [shopglut_product_table] lists products (and each variation of variable products) in a
- * table with image, SKU, price, stock and a quantity box; customers tick rows and add them all to the cart
- * at once. Good for wholesale / B2B and quick re-ordering.
+ * Product Table: lists products in a table with search, filters, quantities and "add selected to cart".
+ * [shopglut_product_table] with attributes, or a saved table ([shopglut_product_table id="12"]). It can also
+ * stand in for the shop and category pages, and for the options of a variable product.
  *
- * Attributes: category="slug,slug" tag="" ids="1,2" per_page="50" variations="yes" columns="image,name,sku,price,stock,qty".
+ * Attributes: see defaults(). Columns: image,name,sku,price,stock,qty,cart,total,category,tags,brand,weight,
+ * dimensions,description,rating,reviews,id,date,sale,view,quickview,attr:pa_color,tax:taxonomy,field:my_key.
+ * A column may carry its own heading: "name:Item".
  *
  * @package ShopGlut
  */
@@ -16,115 +18,193 @@ defined( 'ABSPATH' ) || exit;
  */
 class ShopGlut_Module_Product_Table extends ShopGlut_Module {
 
+	const POST_TYPE = 'sg_product_table';
+	const META      = '_sg_table_atts';
+
+	/** @var ShopGlut_Product_Table_View */
+	public $view;
+
 	public function id() {
 		return 'product-table';
 	}
 
 	public function info() {
 		return array(
-			'title'       => __( 'Product Table', 'shopglut' ),
-			'description' => __( 'A product table with quantities and one "add selected to cart" button, for fast and wholesale ordering.', 'shopglut' ),
-			'icon'        => 'faListCheck',
-			'category'    => 'cart',
-			'order'       => 118,
-			'features'    => array(
-				__( '[shopglut_product_table] by category, tag or IDs', 'shopglut' ),
-				__( 'Each variation as its own row', 'shopglut' ),
-				__( 'Quantities and add many to cart at once', 'shopglut' ),
+			'title'        => __( 'Product Table', 'shopglut' ),
+			'description'  => __( 'A product table with quantities and one "add selected to cart" button, for fast and wholesale ordering.', 'shopglut' ),
+			'icon'         => 'faListCheck',
+			'category'     => 'cart',
+			'order'        => 118,
+			'features'     => array(
+				__( 'Saved tables or [shopglut_product_table], with the columns you choose', 'shopglut' ),
+				__( 'Search, filters, sorting, pages, AJAX add to cart', 'shopglut' ),
+				__( 'Variations as rows or dropdowns; table on shop and product pages', 'shopglut' ),
+			),
+			'pro_features' => array(
+				__( 'Tables and columns per user role', 'shopglut' ),
+				__( 'A "bought before" table for quick re-ordering', 'shopglut' ),
+				__( 'Quick order by SKU or file, price list download, print', 'shopglut' ),
 			),
 		);
+	}
+
+	public function settings_sections() {
+		return $this->schema( $this->dir . 'settings/options.php', 'options' );
+	}
+
+	public function opt( $key, $default = '' ) {
+		$value = shopglut_get_module_setting( 'product-table', $key, $default );
+		return is_array( $value ) ? $default : $value;
+	}
+
+	public function asset( $path ) {
+		return $this->url . 'assets/' . $path;
 	}
 
 	public function boot() {
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			return;
 		}
+		require_once SHOPGLUT_PATH . 'includes/class-shopglut-product-rules.php';
+		require_once $this->dir . 'includes/class-query.php';
+		require_once $this->dir . 'includes/class-view.php';
+		require_once $this->dir . 'includes/class-places.php';
+		$this->view = new ShopGlut_Product_Table_View( $this );
+		new ShopGlut_Product_Table_Places( $this );
+		add_action( 'init', array( $this, 'register_type' ) );
+		if ( is_admin() ) {
+			require_once $this->dir . 'includes/class-admin.php';
+			new ShopGlut_Product_Table_Admin();
+		}
 		add_shortcode( 'shopglut_product_table', array( $this, 'shortcode' ) );
 		add_action( 'wp_loaded', array( $this, 'add_to_cart' ), 25 );
+		add_action( 'wc_ajax_sg_pt_add', array( $this, 'ajax_add' ) );
+		add_action( 'wc_ajax_sg_pt_rows', array( $this, 'ajax_rows' ) );
 	}
 
-	/**
-	 * Purchasable rows for the attributes.
-	 *
-	 * @param array $atts Attributes.
-	 * @return WC_Product[]
-	 */
-	public function rows( $atts ) {
-		$args = array( 'status' => 'publish', 'limit' => max( 1, min( 200, (int) $atts['per_page'] ) ), 'orderby' => 'title', 'order' => 'ASC', 'visibility' => 'catalog' );
-		if ( '' !== $atts['ids'] ) {
-			$args['include'] = array_map( 'absint', explode( ',', $atts['ids'] ) );
-		}
-		if ( '' !== $atts['category'] ) {
-			$args['category'] = array_map( 'sanitize_title', explode( ',', $atts['category'] ) );
-		}
-		if ( '' !== $atts['tag'] ) {
-			$args['tag'] = array_map( 'sanitize_title', explode( ',', $atts['tag'] ) );
-		}
-		$rows = array();
-		foreach ( wc_get_products( $args ) as $p ) {
-			if ( $p->is_type( 'variable' ) && 'yes' === $atts['variations'] ) {
-				foreach ( $p->get_children() as $vid ) {
-					$v = wc_get_product( $vid );
-					if ( $v && $v->is_purchasable() && $v->variation_is_visible() ) {
-						$rows[] = $v;
-					}
-				}
-			} elseif ( $p->is_type( array( 'simple' ) ) && $p->is_purchasable() ) {
-				$rows[] = $p;
+	public function register_type() {
+		ShopGlut_Product_Rules::register_type( self::POST_TYPE, __( 'Product Tables', 'shopglut' ), __( 'Product Table', 'shopglut' ), array( 'title' ) );
+	}
+
+	/** Shortcode attributes with their built-in defaults. */
+	public static function defaults() {
+		// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- A key of our own data, not a post query.
+		return array( 'id' => '', 'category' => '', 'tag' => '', 'ids' => '', 'exclude' => '', 'exclude_category' => '', 'source' => '', 'product' => '', 'min_price' => '', 'max_price' => '', 'per_page' => 200, 'page_size' => 25, 'variations' => 'yes', 'columns' => 'image,name,sku,price,stock,qty', 'orderby' => 'title', 'order' => 'asc', 'in_stock' => 'no', 'search' => 'yes', 'filter' => 'yes', 'filters' => 'category', 'sort' => 'yes', 'sort_menu' => 'no', 'total' => 'yes', 'select' => 'yes', 'ajax' => 'no', 'pagination' => 'pages', 'qty_default' => 1, 'after_add' => 'stay', 'style' => 'default', 'mobile_hide' => '', 'zoom' => 'no', 'roles' => '', 'guest_hide' => '' );
+	}
+
+	/** The attributes of a table: built-in, then the store's settings, then the saved table, then the shortcode. */
+	public function atts( $given ) {
+		$given = array_intersect_key( (array) $given, self::defaults() );
+		$atts  = self::defaults();
+		foreach ( array( 'columns', 'page_size', 'variations', 'filters', 'orderby', 'order', 'after_add', 'style', 'pagination', 'mobile_hide', 'qty_default', 'search', 'sort', 'sort_menu', 'total', 'zoom' ) as $key ) {
+			$value = $this->opt( $key, null );
+			if ( null !== $value && '' !== $value ) {
+				// Switches are stored as 1 or 0.
+				$atts[ $key ] = in_array( $key, array( 'search', 'sort', 'sort_menu', 'total', 'zoom' ), true ) ? ( $value && 'no' !== $value ? 'yes' : 'no' ) : $value;
 			}
 		}
-		return $rows;
+		$id = absint( $given['id'] ?? 0 );
+		if ( $id && self::POST_TYPE === get_post_type( $id ) && 'publish' === get_post_status( $id ) ) {
+			$saved = get_post_meta( $id, self::META, true );
+			$atts  = array_merge( $atts, array_intersect_key( is_array( $saved ) ? $saved : array(), $atts ) );
+		}
+		return array_merge( $atts, $given );
+	}
+
+	/** Heading of a column; null when the column is not allowed. A heading may follow the key after ":". */
+	public static function column_label( $column ) {
+		list( $key, $label ) = self::column_parts( $column );
+		$labels              = array( 'image' => '', 'name' => __( 'Product', 'shopglut' ), 'sku' => __( 'SKU', 'shopglut' ), 'price' => __( 'Price', 'shopglut' ), 'stock' => __( 'Stock', 'shopglut' ), 'qty' => __( 'Qty', 'shopglut' ), 'cart' => '', 'total' => __( 'Total', 'shopglut' ), 'category' => __( 'Category', 'shopglut' ), 'tags' => __( 'Tags', 'shopglut' ), 'brand' => __( 'Brand', 'shopglut' ), 'weight' => __( 'Weight', 'shopglut' ), 'dimensions' => __( 'Dimensions', 'shopglut' ), 'description' => __( 'Description', 'shopglut' ), 'rating' => __( 'Rating', 'shopglut' ), 'reviews' => __( 'Reviews', 'shopglut' ), 'id' => __( 'ID', 'shopglut' ), 'date' => __( 'Date', 'shopglut' ), 'sale' => __( 'Sale', 'shopglut' ), 'view' => '', 'quickview' => '' );
+		if ( isset( $labels[ $key ] ) ) {
+			return null === $label ? $labels[ $key ] : $label;
+		}
+		if ( 0 === strpos( $key, 'attr:' ) ) {
+			return null === $label ? wc_attribute_label( substr( $key, 5 ) ) : $label;
+		}
+		if ( 0 === strpos( $key, 'tax:' ) ) {
+			$tax = get_taxonomy( substr( $key, 4 ) );
+			return $tax && $tax->public ? ( null === $label ? $tax->labels->singular_name : $label ) : null;
+		}
+		// A key that starts with "_" is private data and is never shown.
+		if ( 0 === strpos( $key, 'field:' ) && '' !== substr( $key, 6 ) && '_' !== substr( $key, 6, 1 ) ) {
+			return null === $label ? ucfirst( str_replace( array( '_', '-' ), ' ', substr( $key, 6 ) ) ) : $label;
+		}
+		return null;
+	}
+
+	/** "name:Item" => name, Item. "attr:pa_color:Shade" => attr:pa_color, Shade. */
+	public static function column_parts( $column ) {
+		$parts = explode( ':', trim( (string) $column ) );
+		$key   = array_shift( $parts );
+		if ( in_array( $key, array( 'attr', 'tax', 'field' ), true ) && $parts ) {
+			$key .= ':' . array_shift( $parts );
+		}
+		return array( $key, $parts ? implode( ':', $parts ) : null );
+	}
+
+	/** Allowed columns of a table: key => heading. */
+	public static function columns( $atts ) {
+		$out = array();
+		foreach ( explode( ',', (string) $atts['columns'] ) as $column ) {
+			$label = self::column_label( $column );
+			if ( null !== $label ) {
+				$out[ self::column_parts( $column )[0] ] = $label;
+			}
+		}
+		return (array) apply_filters( 'shopglut_pt_columns', $out, $atts );
+	}
+
+	/** The rows of a table (its first load): products and variations. */
+	public function rows( $atts ) {
+		$atts += self::defaults();
+		return ShopGlut_Product_Table_Query::run( $atts )['rows'];
 	}
 
 	public function shortcode( $atts ) {
-		$atts = shortcode_atts( array( 'category' => '', 'tag' => '', 'ids' => '', 'per_page' => 50, 'variations' => 'yes', 'columns' => 'image,name,sku,price,stock,qty' ), $atts, 'shopglut_product_table' );
-		$cols = array_map( 'trim', explode( ',', $atts['columns'] ) );
-		$rows = $this->rows( $atts );
-		if ( ! $rows ) {
-			return '<p>' . esc_html__( 'No products found.', 'shopglut' ) . '</p>';
-		}
-		$labels = array( 'image' => '', 'name' => __( 'Product', 'shopglut' ), 'sku' => __( 'SKU', 'shopglut' ), 'price' => __( 'Price', 'shopglut' ), 'stock' => __( 'Stock', 'shopglut' ), 'qty' => __( 'Qty', 'shopglut' ) );
-		$h      = '<form method="post" class="sg-ptable-form">' . wp_nonce_field( 'sg_ptable', 'sg_ptable_nonce', true, false ) . '<div class="sg-ptable-wrap"><table class="sg-ptable shop_table"><thead><tr><th></th>';
-		foreach ( $cols as $c ) {
-			$h .= isset( $labels[ $c ] ) ? '<th>' . esc_html( $labels[ $c ] ) . '</th>' : '';
-		}
-		$h .= '</tr></thead><tbody>';
-		foreach ( $rows as $p ) {
-			$id  = $p->get_id();
-			$max = $p->get_max_purchase_quantity();
-			$h  .= '<tr><td><input type="checkbox" name="sg_pt_pick[]" value="' . esc_attr( $id ) . '"' . disabled( ! $p->is_in_stock(), true, false ) . ' aria-label="' . esc_attr( $p->get_name() ) . '"></td>';
-			foreach ( $cols as $c ) {
-				switch ( $c ) {
-					case 'image':
-						$h .= '<td class="sg-pt-img">' . wp_kses_post( $p->get_image( 'thumbnail' ) ) . '</td>';
-						break;
-					case 'name':
-						$h .= '<td><a href="' . esc_url( $p->get_permalink() ) . '">' . esc_html( $p->get_name() ) . '</a></td>';
-						break;
-					case 'sku':
-						$h .= '<td>' . esc_html( $p->get_sku() ) . '</td>';
-						break;
-					case 'price':
-						$h .= '<td>' . wp_kses_post( $p->get_price_html() ) . '</td>';
-						break;
-					case 'stock':
-						$h .= '<td>' . esc_html( $p->is_in_stock() ? ( $p->managing_stock() ? (string) $p->get_stock_quantity() : __( 'In stock', 'shopglut' ) ) : __( 'Out of stock', 'shopglut' ) ) . '</td>';
-						break;
-					case 'qty':
-						$h .= '<td><input type="number" class="qty" name="sg_pt_qty[' . esc_attr( $id ) . ']" value="1" min="' . esc_attr( $p->get_min_purchase_quantity() ) . '"' . ( $max > 0 ? ' max="' . esc_attr( $max ) . '"' : '' ) . ' step="1" style="width:70px"></td>';
-						break;
-				}
-			}
-			$h .= '</tr>';
-		}
-		$h .= '</tbody></table></div><p><button type="submit" class="button alt">' . esc_html__( 'Add selected to cart', 'shopglut' ) . '</button></p></form>';
-		$h .= '<style>.sg-ptable-wrap{overflow-x:auto}.sg-ptable td,.sg-ptable th{vertical-align:middle}.sg-pt-img img{width:48px;height:48px;object-fit:cover}</style>';
-		$h .= '<script>document.querySelectorAll(".sg-ptable-form input.qty").forEach(function(q){q.addEventListener("input",function(){var c=q.closest("tr").querySelector("input[type=checkbox]");if(c&&!c.disabled)c.checked=q.value>0})});</script>';
-		return $h;
+		return $this->view->table( $this->atts( (array) $atts ) );
 	}
 
 	/**
-	 * Add ticked rows with their quantities.
+	 * Put items in the cart.
+	 *
+	 * @param array $items Each: id, qty, variation, attributes.
+	 * @return array added (count), failed (names).
+	 */
+	public function add_items( $items ) {
+		$added  = 0;
+		$failed = array();
+		foreach ( array_slice( (array) $items, 0, 200 ) as $item ) {
+			$id  = absint( $item['id'] ?? 0 );
+			$p   = $id ? wc_get_product( $id ) : null;
+			$qty = max( 1, (float) wc_stock_amount( $item['qty'] ?? 1 ) );
+			if ( ! $p || ! $p->is_purchasable() || 'publish' !== get_post_status( $p->get_parent_id() ? $p->get_parent_id() : $id ) ) {
+				continue;
+			}
+			$ok = false;
+			if ( $p->is_type( 'variation' ) ) {
+				$ok = WC()->cart->add_to_cart( $p->get_parent_id(), $qty, $id, $p->get_variation_attributes() );
+			} elseif ( $p->is_type( 'variable' ) ) {
+				$child = wc_get_product( absint( $item['variation'] ?? 0 ) );
+				if ( $child && $child->get_parent_id() === $id ) {
+					$ok = WC()->cart->add_to_cart( $id, $qty, $child->get_id(), (array) ( $item['attributes'] ?? array() ) );
+				} else {
+					/* translators: %s: product name. */
+					wc_add_notice( sprintf( __( 'Choose the options of %s.', 'shopglut' ), $p->get_name() ), 'error' );
+				}
+			} else {
+				$ok = WC()->cart->add_to_cart( $id, $qty );
+			}
+			if ( $ok ) {
+				++$added;
+			} else {
+				$failed[] = $p->get_name();
+			}
+		}
+		return array( 'added' => $added, 'failed' => $failed );
+	}
+
+	/**
+	 * Add ticked rows with their quantities (the form posted without script).
 	 *
 	 * @return int Lines added.
 	 */
@@ -132,17 +212,14 @@ class ShopGlut_Module_Product_Table extends ShopGlut_Module {
 		if ( empty( $_POST['sg_pt_pick'] ) || ! isset( $_POST['sg_ptable_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['sg_ptable_nonce'] ) ), 'sg_ptable' ) || ! WC()->cart ) {
 			return 0;
 		}
-		$qtys  = isset( $_POST['sg_pt_qty'] ) && is_array( $_POST['sg_pt_qty'] ) ? array_map( 'wc_stock_amount', wp_unslash( $_POST['sg_pt_qty'] ) ) : array();
-		$added = 0;
+		$qtys  = isset( $_POST['sg_pt_qty'] ) && is_array( $_POST['sg_pt_qty'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['sg_pt_qty'] ) ) : array();
+		$vars  = isset( $_POST['sg_pt_var'] ) && is_array( $_POST['sg_pt_var'] ) ? array_map( 'absint', wp_unslash( $_POST['sg_pt_var'] ) ) : array();
+		$attrs = isset( $_POST['sg_pt_attr'] ) && is_array( $_POST['sg_pt_attr'] ) ? (array) wc_clean( wp_unslash( $_POST['sg_pt_attr'] ) ) : array();
+		$items = array();
 		foreach ( array_map( 'absint', (array) wp_unslash( $_POST['sg_pt_pick'] ) ) as $id ) {
-			$p   = wc_get_product( $id );
-			$qty = isset( $qtys[ $id ] ) ? max( 1, $qtys[ $id ] ) : 1;
-			if ( ! $p || ! $p->is_purchasable() ) {
-				continue;
-			}
-			$ok = $p->is_type( 'variation' ) ? WC()->cart->add_to_cart( $p->get_parent_id(), $qty, $id, $p->get_variation_attributes() ) : WC()->cart->add_to_cart( $id, $qty );
-			$added += $ok ? 1 : 0;
+			$items[] = array( 'id' => $id, 'qty' => $qtys[ $id ] ?? 1, 'variation' => $vars[ $id ] ?? 0, 'attributes' => $attrs[ $id ] ?? array() );
 		}
+		$added = $this->add_items( $items )['added'];
 		if ( $added ) {
 			/* translators: %d: count */
 			wc_add_notice( sprintf( _n( '%d product added to your cart.', '%d products added to your cart.', $added, 'shopglut' ), $added ) );
@@ -152,6 +229,55 @@ class ShopGlut_Module_Product_Table extends ShopGlut_Module {
 			}
 		}
 		return $added;
+	}
+
+	public function ajax_add() {
+		check_ajax_referer( 'sg_ptable', 'nonce' );
+		$items = isset( $_POST['items'] ) ? json_decode( wp_unslash( $_POST['items'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- every value is cast or cleaned below.
+		$clean = array();
+		foreach ( is_array( $items ) ? $items : array() as $item ) {
+			$clean[] = array( 'id' => absint( $item['id'] ?? 0 ), 'qty' => (float) ( $item['qty'] ?? 1 ), 'variation' => absint( $item['variation'] ?? 0 ), 'attributes' => (array) wc_clean( $item['attributes'] ?? array() ) );
+		}
+		$result = $this->add_items( $clean );
+		$errors = array();
+		foreach ( wc_get_notices( 'error' ) as $notice ) {
+			$errors[] = wp_strip_all_tags( is_array( $notice ) ? $notice['notice'] : $notice );
+		}
+		wc_clear_notices();
+		ob_start();
+		woocommerce_mini_cart();
+		$mini = ob_get_clean();
+		wp_send_json_success(
+			array(
+				'added'     => $result['added'],
+				'errors'    => $errors,
+				'message'   => $result['added'] ? sprintf( /* translators: %d: count */ _n( '%d product added to your cart.', '%d products added to your cart.', $result['added'], 'shopglut' ), $result['added'] ) : '',
+				'fragments' => apply_filters( 'woocommerce_add_to_cart_fragments', array( 'div.widget_shopping_cart_content' => '<div class="widget_shopping_cart_content">' . $mini . '</div>' ) ),
+				'hash'      => WC()->cart->get_cart_hash(),
+			)
+		);
+	}
+
+	/** Another page, search or filter of a table that loads from the server. */
+	public function ajax_rows() {
+		// Read only. The table's attributes are signed, so a visitor cannot ask for other columns or products.
+		// phpcs:disable WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$json = isset( $_POST['atts'] ) ? (string) wp_unslash( $_POST['atts'] ) : '';
+		$sig  = isset( $_POST['sig'] ) ? sanitize_text_field( wp_unslash( $_POST['sig'] ) ) : '';
+		$atts = json_decode( $json, true );
+		if ( ! is_array( $atts ) || ! hash_equals( wp_hash( 'sgpt' . $json ), $sig ) || ! $this->view->allowed( $atts ) ) {
+			wp_send_json_error();
+		}
+		$state = array(
+			'page'    => isset( $_POST['page'] ) ? max( 1, absint( $_POST['page'] ) ) : 1,
+			'search'  => isset( $_POST['search'] ) ? sanitize_text_field( wp_unslash( $_POST['search'] ) ) : '',
+			'filters' => isset( $_POST['filters'] ) ? (array) wc_clean( wp_unslash( $_POST['filters'] ) ) : array(),
+			'orderby' => isset( $_POST['orderby'] ) ? sanitize_key( $_POST['orderby'] ) : '',
+			'order'   => isset( $_POST['order'] ) ? sanitize_key( $_POST['order'] ) : '',
+		);
+		// phpcs:enable
+		$result = ShopGlut_Product_Table_Query::run( $atts, $state );
+		wp_send_json_success( array( 'html' => $this->view->body( $result['rows'], self::columns( $atts ), $atts ), 'page' => $state['page'], 'pages' => $result['pages'] ) );
 	}
 }
 

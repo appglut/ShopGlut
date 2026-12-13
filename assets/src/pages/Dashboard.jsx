@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Skeleton, Tag, message } from 'antd';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowRight, faCubes, faLayerGroup, faCircleCheck, faBoxOpen, faStar, faGear, faToolbox } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRight, faCubes, faLayerGroup, faCircleCheck, faBoxOpen, faStar, faGear, faToolbox, faStore, faSwatchbook } from '@fortawesome/free-solid-svg-icons';
 import { __, sprintf } from '@wordpress/i18n';
 import Header from '../components/Header';
 import { _admin, _pg } from '../components/adminData';
@@ -19,6 +19,57 @@ function Stat({ icon, label, value, hint }) {
         {hint ? <div className="sg-stat-hint">{hint}</div> : null}
       </div>
     </div>
+  );
+}
+
+const WOO_PAGES = [
+  ['product', __( 'Single Product', 'shopglut' )],
+  ['shop', __( 'Shop / Archive', 'shopglut' )],
+  ['cart', __( 'Cart', 'shopglut' )],
+  ['checkout', __( 'Checkout', 'shopglut' )],
+  ['my-account', __( 'My Account', 'shopglut' )],
+  ['order-complete', __( 'Order Complete', 'shopglut' )],
+];
+
+// The builder module of each page type: its screen lists that page's designs.
+const BUILDERS = { product: 'product-page', shop: 'shop-archive', cart: 'cart-page', checkout: 'checkout-page', 'my-account': 'account-page', 'order-complete': 'order-complete' };
+
+const withArgs = (url, args) => url + (url.includes('?') ? '&' : '?') + new URLSearchParams(args).toString();
+
+/** What the Woo Themes screen offers. Numbers appear once the library has been loaded there. */
+function WooStore({ library, counts, loading }) {
+  const themes = library && library.stores;
+  // The page numbers are what the page builders list, not every version inside the themes.
+  const total = Object.values(counts || {}).reduce((sum, n) => sum + n, 0);
+  return (
+    <>
+      <h2 className="sg-section-title">{__( 'Woo Themes', 'shopglut' )}</h2>
+      <div className="sg-card">
+        <div className="sg-card-head">
+          <span className="sg-module-icon"><FontAwesomeIcon icon={faStore} /></span>
+          <div className="sg-card-title">{__( 'Store designs', 'shopglut' )}</div>
+          {themes ? <Tag color="green">{sprintf( __( '%d free', 'shopglut' ), themes.free )}</Tag> : null}
+          {themes ? <Tag color="gold">{sprintf( __( '%d Pro', 'shopglut' ), themes.pro )}</Tag> : null}
+        </div>
+        {themes ? <div className="sg-stat-value">{themes.total}</div> : null}
+        <p className="sg-card-text">
+          {__( 'Complete store designs for your WooCommerce pages.', 'shopglut' )}
+          {total ? ' ' + sprintf( __( 'The page builders list %d page designs.', 'shopglut' ), total ) : ''}
+        </p>
+        <div className="sg-woo-types">
+          {WOO_PAGES.map(([type, label]) => (
+            <a key={type} href={(_admin.modules[BUILDERS[type]] || {}).url || withArgs(_pg.templates, { type })}>
+              {label}{counts && counts[type] ? <span>{counts[type]}</span> : null}
+            </a>
+          ))}
+        </div>
+        <div className="sg-card-actions"><Button type="primary" href={_pg.templates}>{__( 'Browse Woo Themes', 'shopglut' )}</Button></div>
+      </div>
+      <p className="sg-muted sg-woo-note">
+        {__( 'Preview designs on desktop, tablet and phone, and activate a theme to use its colour and fonts. Page designs are not imported into your store yet. Previews load from appglut.com.', 'shopglut' )}
+        {!loading && !library ? ' ' + __( 'Open Woo Themes to see how many designs are available.', 'shopglut' ) : ''}
+      </p>
+    </>
   );
 }
 
@@ -42,9 +93,10 @@ export default function Dashboard() {
         <section className="sg-hero">
           <div>
             <h1 className="sg-hero-title">{__( 'Build your WooCommerce store', 'shopglut' )}</h1>
-            <p className="sg-hero-text">{__( 'Product pages, shop grids, cart, checkout, thank you page, swatches, badges, filters, wishlist and side cart — one plugin, one place.', 'shopglut' )}</p>
+            <p className="sg-hero-text">{__( 'Product pages, shop and archive pages, cart, checkout, My Account and thank you page — one plugin, one place.', 'shopglut' )}</p>
             <div className="sg-hero-actions">
               <Button type="primary" size="large" href={_pg.modules}>{__( 'Manage modules', 'shopglut' )}</Button>
+              {_pg.templates ? <Button size="large" ghost href={_pg.templates} icon={<FontAwesomeIcon icon={faSwatchbook} />}>{__( 'Visit Woo Themes', 'shopglut' )}</Button> : null}
               {_pg.pro ? <Button size="large" ghost href={_pg.pro} icon={<FontAwesomeIcon icon={faStar} />}>{__( 'See Pro features', 'shopglut' )}</Button> : null}
             </div>
           </div>
@@ -67,14 +119,16 @@ export default function Dashboard() {
 
         {cards.length ? <div className="sg-grid sg-grid-cards">{cards}</div> : null}
 
+        {_pg.templates ? <WooStore library={data ? data.library : null} counts={data ? data.designs : null} loading={!data} /> : null}
+
         <h2 className="sg-section-title">{__( 'Builders', 'shopglut' )}</h2>
         <div className="sg-grid">
           {!data ? [0, 1, 2].map((i) => <div key={i} className="sg-card"><Skeleton active /></div>) : builders.map((m) => (
-            <a key={m.id} href={m.enabled ? (_admin.modules[m.id] || {}).url : _pg.modules} className={'sg-card sg-card-link' + (m.enabled ? '' : ' is-off')}>
+            <a key={m.id} href={m.blocked ? undefined : m.enabled ? (_admin.modules[m.id] || {}).url : _pg.modules} aria-disabled={m.blocked || undefined} className={'sg-card sg-card-link' + (m.enabled ? '' : ' is-off') + (m.blocked ? ' is-blocked' : '')}>
               <div className="sg-card-head">
                 <span className="sg-module-icon"><FontAwesomeIcon icon={moduleIcon(m.icon)} /></span>
                 <div className="sg-card-title">{m.title}</div>
-                {!m.enabled ? <Tag>{__( 'Off', 'shopglut' )}</Tag> : null}
+                {m.blocked ? <Tag>{__( 'Disabled', 'shopglut' )}</Tag> : !m.enabled ? <Tag>{__( 'Off', 'shopglut' )}</Tag> : null}
               </div>
               <p className="sg-card-text">{m.description}</p>
               <div className="sg-card-foot">
@@ -88,14 +142,14 @@ export default function Dashboard() {
         <h2 className="sg-section-title">{__( 'Store features', 'shopglut' )}</h2>
         <div className="sg-grid">
           {data ? others.map((m) => (
-            <a key={m.id} href={m.enabled && m.has_settings ? (_admin.modules[m.id] || {}).url : _pg.modules} className={'sg-card sg-card-link' + (m.enabled ? '' : ' is-off')}>
+            <a key={m.id} href={m.blocked ? undefined : m.enabled && m.has_settings ? (_admin.modules[m.id] || {}).url : _pg.modules} aria-disabled={m.blocked || undefined} className={'sg-card sg-card-link' + (m.enabled ? '' : ' is-off') + (m.blocked ? ' is-blocked' : '')}>
               <div className="sg-card-head">
                 <span className="sg-module-icon"><FontAwesomeIcon icon={moduleIcon(m.icon)} /></span>
                 <div className="sg-card-title">{m.title}</div>
-                {m.pro && !m.available ? <Tag color="gold">Pro</Tag> : !m.enabled ? <Tag>{__( 'Off', 'shopglut' )}</Tag> : null}
+                {m.blocked ? <Tag>{__( 'Disabled', 'shopglut' )}</Tag> : m.pro && !m.available ? <Tag color="gold">Pro</Tag> : !m.enabled ? <Tag>{__( 'Off', 'shopglut' )}</Tag> : null}
               </div>
               <p className="sg-card-text">{m.description}</p>
-              <div className="sg-card-foot"><span>{m.enabled ? __( 'Configure', 'shopglut' ) : __( 'Turn on in Modules', 'shopglut' )}</span><FontAwesomeIcon icon={faArrowRight} /></div>
+              <div className="sg-card-foot"><span>{m.blocked ? __( 'Disabled on this site', 'shopglut' ) : m.enabled ? __( 'Configure', 'shopglut' ) : __( 'Turn on in Modules', 'shopglut' )}</span>{m.blocked ? null : <FontAwesomeIcon icon={faArrowRight} />}</div>
             </a>
           )) : null}
         </div>

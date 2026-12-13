@@ -49,21 +49,6 @@ ShopGlut_Schema::createMetabox(
 
 // Create fields array - dropdown and label settings
 $all_fields1 = array(
-    // ==================== WOOCOMMERCE INTEGRATION ====================
-    array(
-        'id' => 'product-swatches-settings',
-        'type' => 'fieldset',
-        'title' => __('WooCommerce Integration', 'shopglut'),
-        'fields' => array(
-            array(
-                'id' => 'enable_variation_overwrite',
-                'type' => 'switcher',
-                'title' => __('Overwrite WooCommerce Variations', 'shopglut'),
-                'default' => true,
-            ),
-        ),
-    ),
-
     // ==================== DROPDOWN STYLE ====================
     array(
         'id' => 'product-swatches-settings',

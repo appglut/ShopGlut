@@ -3,7 +3,7 @@
  * Plugin Name: AppGlut Framework
  * Plugin URI:  https://appglut.com/framework
  * Description: An advanced, modern options framework for WordPress themes and plugins — admin panels, customizer, metaboxes, taxonomy, profile, comment, menu item and widget options, a shortcode generator and 51 field types.
- * Version:     1.0.1
+ * Version:     1.0.5
  * Author:      AppGlut
  * Author URI:  https://appglut.com
  * Requires at least: 5.6
@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // First loaded copy wins; bundled copies in other themes/plugins step aside.
 if ( ! class_exists( 'AppGlut' ) ) {
 
-	define( 'APPGLUT_VERSION', '1.0.1' );
+	define( 'APPGLUT_VERSION', '1.0.5' );
 	define( 'APPGLUT_FILE', __FILE__ );
 	define( 'APPGLUT_DIR', __DIR__ );
 

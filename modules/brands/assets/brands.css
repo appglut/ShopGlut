@@ -1,0 +1,46 @@
+/* Brand links take the color of the text around them, so they suit every theme. */
+.sg-brand a,.sg-brand a:visited,a.sg-brands-item,a.sg-brands-item:visited,.sg-brand-az a,.sg-brand-az a:visited,.sg-brand-tree a,.sg-brand-tree a:visited{color:inherit;text-decoration:none}
+.sg-brand a:hover,.sg-brand-az a:hover,.sg-brand-tree a:hover{text-decoration:underline}
+a.sg-brands-item:hover{border-color:currentColor;text-decoration:none}
+.sg-brand{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 .6em}
+.sg-brand a{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.sg-brand img{width:auto}
+.sg-brand-titleline{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.sg-brand-titleline .sg-brand,.sg-brand-titleline .product_title{margin:0}
+.sg-brand-loop{display:block;font-size:.85em;opacity:.7}
+.sg-brand-loop img{display:inline-block!important;max-height:24px;width:auto!important;margin:0 4px 0 0!important}
+.sg-brand-go{cursor:pointer}
+.sg-brand-go:hover{text-decoration:underline}
+.sg-brand-header img{max-height:90px;width:auto;margin:0 0 1em}
+.sg-brand-header a,.sg-brand-header a:visited,.sg-brand-about a,.sg-brand-about a:visited{color:inherit;text-decoration:underline}
+.sg-brand-banner img{width:100%;height:auto;max-height:340px;object-fit:cover;border-radius:10px}
+.sg-brand-about img{max-height:70px;width:auto}
+.sg-brand-picked,.sg-brand-desc{clear:both;margin-top:2em}
+.sg-brands{display:grid;grid-template-columns:repeat(var(--sg-brand-cols),minmax(0,1fr));gap:16px}
+.sg-brands.is-carousel{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:calc((100% - (var(--sg-brand-cols) - 1)*16px)/var(--sg-brand-cols));overflow-x:auto;scroll-snap-type:x mandatory}
+.sg-brands-item{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px;border:1px solid rgba(0,0,0,.1);border-radius:10px;text-decoration:none;text-align:center}
+.sg-brands-item img{max-height:70px;width:auto}
+.sg-brands-item small{opacity:.6}
+.sg-brand-carousel.is-products ul.products{display:flex!important;flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x mandatory;gap:16px}
+.sg-brand-carousel.is-products ul.products::before,.sg-brand-carousel.is-products ul.products::after{display:none}
+.sg-brand-carousel.is-products ul.products li.product{flex:0 0 min(240px,70%);width:auto!important;margin:0!important}
+.is-carousel>*,.sg-brand-carousel li.product{scroll-snap-align:start}
+.sg-brand-row{transition-property:opacity}
+.sg-brand-row{scrollbar-width:none}
+.sg-brand-row::-webkit-scrollbar{display:none}
+.sg-brand-arrows{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}
+.sg-brand-carousel .sg-brand-arrows button{width:36px;height:36px;min-width:0;min-height:0;padding:0;margin:0;border:1px solid rgba(127,127,127,.35);border-radius:50%;background:transparent;color:inherit;font-size:16px;line-height:1;cursor:pointer;box-shadow:none}
+.sg-brand-carousel .sg-brand-arrows button:hover{border-color:currentColor;background:transparent;color:inherit}
+.sg-brand-dots{display:flex;justify-content:center;gap:6px;margin-top:8px}
+.sg-brand-dots button{margin:0;cursor:pointer;width:10px;height:10px;padding:0;min-width:0;min-height:0;border:0;border-radius:50%;background:currentColor;opacity:.25}
+.sg-brand-dots button[aria-current]{opacity:1}
+.sg-brand-az{display:grid;grid-template-columns:repeat(var(--sg-az-cols,3),minmax(0,1fr));gap:0 24px;align-items:start}
+.sg-brand-az nav,.sg-brand-az input{grid-column:1/-1}
+.sg-brand-az input{margin-bottom:12px;max-width:320px}
+.sg-brand-az nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;font-weight:600}
+.sg-brand-az nav a{display:inline-block;min-width:34px;padding:3px 10px;border:1px solid rgba(127,127,127,.35);border-radius:999px;text-align:center;line-height:1.5}
+.sg-brand-az nav a:hover,.sg-brand-az nav a[aria-current]{border-color:currentColor;text-decoration:none}
+.sg-brand-az ul{list-style:none;margin:0 0 20px;padding:0}
+.sg-brand-tree ul{list-style:none;margin:0;padding-left:1em}
+.sg-brand-tree summary{cursor:pointer}
+@media(max-width:600px){.sg-brand-az{grid-template-columns:repeat(2,minmax(0,1fr))}.sg-brands{grid-template-columns:repeat(2,minmax(0,1fr))}.sg-brands.is-carousel{grid-template-columns:none;grid-auto-columns:48%}}

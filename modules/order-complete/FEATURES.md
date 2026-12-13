@@ -1,5 +1,8 @@
 # Thank You Page Builder: Feature Spec
 
+> **2026-11-29:** the numbered templates of this builder were deleted (code, settings and pictures). It uses page
+> designs only. Anything below about numbered templates is history; the feature items are still a wish list.
+
 - **ID**: `order-complete`
 - **Type**: builder. Layouts replace the WooCommerce "Order received" page.
 - **Templates**: Free 1. Pro adds more (see 3).

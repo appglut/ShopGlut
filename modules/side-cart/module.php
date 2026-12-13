@@ -40,10 +40,10 @@ class ShopGlut_Module_Side_Cart extends ShopGlut_Module {
 				__( 'Menu cart item, shortcode and cart sharing by email', 'shopglut' ),
 			),
 			'pro_features' => array(
-				__( 'Free shipping progress bar', 'shopglut' ),
-				__( 'Recommended products and upsells in the cart', 'shopglut' ),
-				__( 'More cart templates, icons and animations', 'shopglut' ),
-				__( 'Cart abandonment recovery', 'shopglut' ),
+				__( 'Rewards the cart gives itself: discount, free shipping, free gift', 'shopglut' ),
+				__( 'Save for later and a shipping calculator inside the cart', 'shopglut' ),
+				__( 'Hand-picked suggestions and a suggestion slider', 'shopglut' ),
+				__( 'Own cart icon and a note under the cart', 'shopglut' ),
 			),
 		);
 	}
@@ -67,6 +67,8 @@ class ShopGlut_Module_Side_Cart extends ShopGlut_Module {
 			return;
 		}
 		require_once $this->dir . 'frontend/class-shopglut-side-cart.php';
+		require_once $this->dir . 'includes/class-extras.php';
+		new ShopGlut_Side_Cart_Extras();
 		ShopGlut_Side_Cart::$url = $this->url;
 		new ShopGlut_Side_Cart();
 	}

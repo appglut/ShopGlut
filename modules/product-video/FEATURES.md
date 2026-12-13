@@ -28,3 +28,12 @@
 ## Tests
 - [ ] YouTube, Vimeo, MP4 on classic gallery, ShopGlut layout and block theme
 - [ ] No YouTube request before a click
+
+## Competitor parity (3 Dec 2026)
+Built: see `docs/product-video-competitors.html` (ShopGlut column). Code: `includes/class-{gallery,extras,stats,studio,integrations}.php`,
+Pro `class-shopglut-pro-product-video-extras.php` + `studio-pro.js`. Hover preview moved from Pro to Free.
+- [x] Browser (standard product page): slider, file playback, floating video, story popup, card hover (YouTube), video maker, frame cover
+- [x] Script: new host addresses, counting and report
+- [ ] Not tested: zoom, lightbox, autoplay slides, variations, block theme, posts/pages, block/Elementor/Bricks/Dokan/WPML,
+      CSV export, WebP serving, music/font/logo/bulk generate, settings screen, phones, Pro switched off
+- [ ] Re-record a video after the +1 s length fix

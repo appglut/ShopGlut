@@ -1,0 +1,13 @@
+.sg-setup { margin-bottom: 28px; }
+.sg-setup-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.sg-setup-card { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px; background: #fff; border: 1px solid #e8ecf1; border-radius: 14px; }
+.sg-setup-card.is-current { box-shadow: 0 0 0 2px var(--sg-accent, #e94560); }
+.sg-setup-card h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 16px; }
+.sg-setup-card p { flex: 1; margin: 0; color: var(--sg-muted, #5f6b7a); }
+.sg-setup-current { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 99px; background: #e5f6ea; color: #196c34; font-size: 12px; font-weight: 600; }
+.sg-setup-pages { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e8ecf1; }
+.sg-setup-pages caption { text-align: left; font-weight: 600; padding: 0 0 8px; }
+.sg-setup-pages th, .sg-setup-pages td { padding: 9px 14px; border-top: 1px solid #eef1f5; text-align: left; }
+.sg-setup-pages th { width: 180px; font-weight: 600; }
+.sg-setup-pages td:last-child { text-align: right; white-space: nowrap; }
+.sg-setup-pages td a { margin-left: 16px; }

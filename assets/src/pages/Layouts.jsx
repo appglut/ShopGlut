@@ -1,281 +1,154 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Dropdown, Empty, Input, InputNumber, Modal, Popconfirm, Segmented, Switch, Table, Tag, Tooltip, message } from 'antd';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faPlus, faPen, faClone, faTrash, faLock, faMagnifyingGlass, faStar, faImage } from '@fortawesome/free-solid-svg-icons';
+import { Button, Modal, Popconfirm, Segmented, Spin, message } from 'antd';
 import { __, sprintf } from '@wordpress/i18n';
 import Header from '../components/Header';
 import ModuleHeader from '../components/ModuleHeader';
+import SwatchAttributes, { SwatchPreview } from './SwatchAttributes';
+import DesignGrid from '../components/DesignGrid';
 import { _admin, _modules, _pg } from '../components/adminData';
 import * as api from '../services/api';
-import { applyFilters } from '../extend';
 
-/** Template picker: free templates, then Pro ones (locked without ShopGlut Pro). */
-function TemplatePicker({ open, templates, label, onClose, onCreate }) {
-  const [name, setName] = useState('');
-  const [picked, setPicked] = useState('');
-  const [busy, setBusy] = useState(false);
+/** The templates of a module: customize, apply to the store, or stop using. */
+function TemplateGallery({ module, title, cards, onChanged, templatesOnly = false }) {
+  const hasFree = cards.some((c) => !c.pro);
+  const hasPro = cards.some((c) => c.pro);
+  const [tier, setTier] = useState(hasFree ? 'free' : 'pro');
+  const [busy, setBusy] = useState('');
+  const wide = !!(_modules[module] && _modules[module].wide_cards);
 
+  // Variation Swatches: each card is drawn live with one example attribute, not a picture of two.
+  const [live, setLive] = useState(null);
   useEffect(() => {
-    if (open) {
-      setName('');
-      const first = templates.find((t) => !t.locked);
-      setPicked(first ? first.id : '');
-    }
-  }, [open, templates]);
+    if (!templatesOnly || module !== 'product-swatches') return;
+    api.request('shopglut_swatch_template_previews', {}, 'GET').then(setLive).catch(() => setLive({ previews: {}, styles: [] }));
+  }, [templatesOnly, module, cards.map((c) => c.customized).join('')]);
+  const thumb = live ? (d) => (live.previews[d.id] ? <SwatchPreview preview={live.previews[d.id]} styles={live.styles} /> : null) : null;
 
-  const create = async () => {
-    setBusy(true);
+  const [showing, setShowing] = useState(null);
+
+  const current = cards.filter((c) => c.in_use);
+  const inTier = cards.filter((c) => (hasFree && hasPro ? (tier === 'pro' ? c.pro : !c.pro) : true));
+
+  const customize = async (d) => {
+    setBusy(d.id);
     try {
-      await onCreate(picked, name);
-    } finally {
-      setBusy(false);
+      const { edit_url } = await api.customizeDesign(module, { template: d.id });
+      window.location.href = edit_url;
+    } catch (e) {
+      message.error(e.message);
+      setBusy('');
     }
   };
 
-  const single = templates.length <= 1;
+  const reset = async (d) => {
+    setBusy(d.id);
+    try {
+      await api.resetTemplate(module, { template: d.id });
+      message.success(sprintf( __( '“%s” is back to how it came.', 'shopglut' ), d.title ));
+      await onChanged();
+    } catch (e) {
+      message.error(e.message);
+    }
+    setBusy('');
+  };
+
+  const stop = async (d) => {
+    setBusy(d.id);
+    try {
+      await api.stopTemplate(module, { template: d.id });
+      message.success(sprintf( __( '“%s” is no longer used on your store.', 'shopglut' ), d.title ));
+      await onChanged();
+    } catch (e) {
+      message.error(e.message);
+    }
+    setBusy('');
+  };
+
+  const apply = async (d) => {
+    setBusy(d.id);
+    try {
+      await api.applyDesign(module, { template: d.id });
+      message.success(sprintf( __( '“%s” is now used on your store.', 'shopglut' ), d.title ));
+      await onChanged();
+    } catch (e) {
+      message.error(e.message);
+    }
+    setBusy('');
+  };
 
   return (
-    <Modal
-      open={open}
-      onCancel={onClose}
-      width={single ? 480 : 960}
-      title={sprintf( __( 'New %s', 'shopglut' ), label.toLowerCase() )}
-      okText={__( 'Create & edit', 'shopglut' )}
-      onOk={create}
-      okButtonProps={{ disabled: !picked, loading: busy }}
-      rootClassName="sg-modal"
-    >
-      <Input
-        size="large"
-        placeholder={sprintf( __( '%s name (optional)', 'shopglut' ), label )}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        onPressEnter={create}
-        style={{ marginBottom: single ? 0 : 18 }}
-      />
-      {!single ? (
-        <div className="sg-template-grid">
-          {templates.map((t) => (
-            <button
-              type="button"
-              key={t.id}
-              className={'sg-template' + (picked === t.id ? ' is-picked' : '') + (t.locked ? ' is-locked' : '')}
-              onClick={() => !t.locked && setPicked(t.id)}
-              aria-pressed={picked === t.id}
-              disabled={t.locked}
-            >
-              <span className="sg-template-thumb">
-                {t.image ? <img src={t.image} alt="" loading="lazy" /> : <span className="sg-template-ph"><FontAwesomeIcon icon={faImage} /><span>{t.title}</span></span>}
-                {t.pro ? <span className="sg-template-badge">{t.locked ? <FontAwesomeIcon icon={faLock} /> : null} Pro</span> : null}
-              </span>
-              <span className="sg-template-name">{t.title}</span>
-            </button>
-          ))}
+    <section className="sg-designs">
+      <div className="sg-designs-head">
+        <div>
+          <h2>{title}</h2>
+          {templatesOnly ? null : <p className="sg-muted">{current.length ? sprintf( __( 'In use: %s', 'shopglut' ), current.map((c) => c.title).join(', ') ) : __( 'No template is in use.', 'shopglut' )}</p>}
         </div>
-      ) : null}
-      {!single && templates.some((t) => t.locked) && _pg.pro ? (
-        <div className="sg-pro-note">
-          <FontAwesomeIcon icon={faStar} /> {__( 'Pro templates unlock with ShopGlut Pro.', 'shopglut' )} <a href={_pg.pro}>{__( 'See what Pro adds', 'shopglut' )}</a>
-        </div>
-      ) : null}
-    </Modal>
+        {hasFree && hasPro ? (
+          <Segmented value={tier} onChange={setTier} options={[
+            { label: sprintf( __( 'Free (%d)', 'shopglut' ), cards.filter((c) => !c.pro).length ), value: 'free' },
+            { label: sprintf( __( 'Pro (%d)', 'shopglut' ), cards.filter((c) => c.pro).length ), value: 'pro' },
+          ]} />
+        ) : null}
+      </div>
+      <DesignGrid wide={wide} cards={inTier} renderThumb={thumb} onPreview={templatesOnly || wide ? setShowing : null} resetKey={tier} actions={(d) => (d.locked ? (
+        _pg.pro ? <Button size="small" href={_pg.pro}>{__( 'Needs ShopGlut Pro', 'shopglut' )}</Button> : null
+      ) : (
+        <>
+          <Button size="small" type={d.in_use || templatesOnly ? 'primary' : 'default'} loading={busy === d.id} onClick={() => customize(d)}>{__( 'Customize', 'shopglut' )}</Button>
+          <Popconfirm title={__( 'Reset this template?', 'shopglut' )} description={templatesOnly ? __( 'Your changes to it are removed. Styles already applied to attributes keep theirs.', 'shopglut' ) : __( 'Your changes to its appearance are removed.', 'shopglut' )} okText={__( 'Reset', 'shopglut' )} onConfirm={() => reset(d)} disabled={!d.customized}>
+            <Button size="small" disabled={!d.customized || !!busy}>{__( 'Reset', 'shopglut' )}</Button>
+          </Popconfirm>
+          {templatesOnly ? null : d.in_use
+            ? <Button size="small" disabled={!!busy} onClick={() => stop(d)}>{__( 'Stop using', 'shopglut' )}</Button>
+            : <Button size="small" disabled={!!busy} onClick={() => apply(d)}>{__( 'Apply', 'shopglut' )}</Button>}
+        </>
+      ))} />
+      <Modal open={!!showing} onCancel={() => setShowing(null)} footer={null} width={wide ? 820 : 420} title={showing ? showing.title : ''} destroyOnClose>
+        {showing && live && live.previews[showing.id] ? <SwatchPreview preview={live.previews[showing.id]} styles={live.styles} /> : showing && showing.image ? <img src={showing.image} alt="" style={{ width: '100%', borderRadius: 10 }} /> : null}
+        {showing ? <p className="sg-muted">{showing.description}</p> : null}
+      </Modal>
+    </section>
   );
 }
 
 export default function Layouts() {
-  const module = _admin.module;
-  const info = _modules[module] || { title: module, layout_label: __( 'Layout', 'shopglut' ) };
-  const label = info.layout_label || __( 'Layout', 'shopglut' );
+  // Variation Swatches has a second list on this page: the store's attributes.
+  if (_admin.module === 'product-swatches') {
+    // Its own page (…-templates) shows only the ready-made templates; the main page is the Attributes tab.
+    return /-templates$/.test(_admin.page) ? <TemplateList templatesOnly /> : <SwatchAttributes />;
+  }
+  return <TemplateList />;
+}
 
+/** A module page: its templates only. Each is customized, saved and switched on from its card. */
+function TemplateList({ templatesOnly = false }) {
+  const module = _admin.module;
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [status, setStatus] = useState('');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState([]);
-  const [picker, setPicker] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
-      setData(await api.getLayouts(module, applyFilters('shopglut.layouts.params', { status, search, page, per_page: 20 }, { module })));
+      // Only the template cards are shown, so ask for as few layouts as possible.
+      setData(await api.getLayouts(module, { per_page: 1 }));
     } catch (e) {
       message.error(e.message);
     }
-    setLoading(false);
-  }, [module, status, search, page]);
+  }, [module]);
 
   useEffect(() => { load(); }, [load]);
 
-  const patch = async (row, changes) => {
-    try {
-      const { layout } = await api.updateLayout(row.id, changes);
-      setData((d) => ({ ...d, items: d.items.map((x) => (x.id === row.id ? layout : x)) }));
-      if (changes.status) load();
-    } catch (e) {
-      message.error(e.message);
-    }
-  };
-
-  const remove = async (row) => {
-    try {
-      await api.deleteLayout(row.id);
-      message.success(__( 'Deleted.', 'shopglut' ));
-      load();
-    } catch (e) {
-      message.error(e.message);
-    }
-  };
-
-  const duplicate = async (row) => {
-    try {
-      await api.duplicateLayout(row.id);
-      message.success(__( 'Copied as a draft.', 'shopglut' ));
-      load();
-    } catch (e) {
-      message.error(e.message);
-    }
-  };
-
-  const bulk = async (action) => {
-    try {
-      const { done } = await api.bulkLayouts(module, selected, action);
-      message.success(sprintf( __( '%d updated.', 'shopglut' ), done ));
-      setSelected([]);
-      load();
-    } catch (e) {
-      message.error(e.message);
-    }
-  };
-
-  const create = async (template, name) => {
-    try {
-      const { edit_url } = await api.createLayout(module, template, name);
-      window.location.href = edit_url;
-    } catch (e) {
-      message.error(e.message);
-    }
-  };
-
-  const templates = data ? data.templates : [];
-  const showTemplate = templates.length > 1;
-
-  const columns = applyFilters('shopglut.layouts.columns', [
-    {
-      title: __( 'Name', 'shopglut' ),
-      dataIndex: 'name',
-      render: (v, row) => (
-        <div className="sg-cell-name">
-          <a href={row.edit_url} className="sg-row-title">{v || __( '(no name)', 'shopglut' )}</a>
-          {row.summary ? <div className="sg-row-meta">{row.summary}</div> : null}
-          <div className="sg-row-actions">
-            <a href={row.edit_url}>{__( 'Edit', 'shopglut' )}</a>
-            <a onClick={() => duplicate(row)}>{__( 'Duplicate', 'shopglut' )}</a>
-            <Popconfirm title={__( 'Delete this layout?', 'shopglut' )} okText={__( 'Delete', 'shopglut' )} okButtonProps={{ danger: true }} onConfirm={() => remove(row)}>
-              <a className="sg-action-delete">{__( 'Delete', 'shopglut' )}</a>
-            </Popconfirm>
-          </div>
-        </div>
-      ),
-    },
-    ...(showTemplate ? [{
-      title: __( 'Template', 'shopglut' ),
-      dataIndex: 'template_title',
-      width: 200,
-      render: (v, row) => <span>{v}{row.locked ? <Tooltip title={__( 'Needs ShopGlut Pro', 'shopglut' )}><Tag color="gold" style={{ marginLeft: 6 }}>Pro</Tag></Tooltip> : null}</span>,
-    }] : []),
-    {
-      title: <Tooltip title={__( 'When several active layouts match, the highest priority wins.', 'shopglut' )}>{__( 'Priority', 'shopglut' )}</Tooltip>,
-      dataIndex: 'priority',
-      width: 110,
-      render: (v, row) => <InputNumber size="small" min={0} max={999} defaultValue={v} style={{ width: 70 }} onBlur={(e) => Number(e.target.value) !== v && patch(row, { priority: Number(e.target.value) })} />,
-    },
-    {
-      title: __( 'Active', 'shopglut' ),
-      dataIndex: 'status',
-      width: 90,
-      render: (v, row) => <Switch size="small" checked={v === 'active'} disabled={row.locked && v !== 'active'} onChange={(on) => patch(row, { status: on ? 'active' : 'draft' })} />,
-    },
-    {
-      title: __( 'Updated', 'shopglut' ),
-      dataIndex: 'updated_at',
-      width: 170,
-      render: (v) => <span className="sg-muted">{new Date(v).toLocaleString()}</span>,
-    },
-    {
-      title: '',
-      key: 'actions',
-      width: 120,
-      align: 'right',
-      render: (_, row) => (
-        <span className="sg-icon-actions">
-          <Tooltip title={__( 'Edit', 'shopglut' )}><Button type="text" href={row.edit_url} icon={<FontAwesomeIcon icon={faPen} />} /></Tooltip>
-          <Tooltip title={__( 'Duplicate', 'shopglut' )}><Button type="text" onClick={() => duplicate(row)} icon={<FontAwesomeIcon icon={faClone} />} /></Tooltip>
-          <Popconfirm title={__( 'Delete this layout?', 'shopglut' )} okText={__( 'Delete', 'shopglut' )} okButtonProps={{ danger: true }} onConfirm={() => remove(row)}>
-            <Button type="text" danger icon={<FontAwesomeIcon icon={faTrash} />} />
-          </Popconfirm>
-        </span>
-      ),
-    },
-  ], { module, reload: load });
-
-  const counts = data ? data.counts : { all: 0, active: 0, draft: 0 };
-  const newButton = (
-    <Button type="primary" icon={<FontAwesomeIcon icon={faPlus} />} onClick={() => setPicker(true)} disabled={!data}>
-      {sprintf( __( 'New %s', 'shopglut' ), label.toLowerCase() )}
-    </Button>
-  );
+  const cards = data ? data.cards : [];
+  const designs = cards.filter((c) => c.is_design);
+  const others = cards.filter((c) => !c.is_design);
 
   return (
     <div className="sg-page">
       <Header />
       <div className="sg-body">
-        <ModuleHeader module={module} description={data ? data.module.description : ''} actions={newButton} />
-
-        <div className="sg-table-card">
-          <div className="sg-toolbar">
-            <Segmented value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[
-              { label: sprintf( __( 'All (%d)', 'shopglut' ), counts.all ), value: '' },
-              { label: sprintf( __( 'Active (%d)', 'shopglut' ), counts.active ), value: 'active' },
-              { label: sprintf( __( 'Draft (%d)', 'shopglut' ), counts.draft ), value: 'draft' },
-            ]} />
-            <div className="sg-toolbar-right">
-              {selected.length ? (
-                <Dropdown menu={{
-                  items: [
-                    { key: 'active', label: __( 'Activate', 'shopglut' ) },
-                    { key: 'draft', label: __( 'Deactivate', 'shopglut' ) },
-                    { type: 'divider' },
-                    { key: 'delete', label: __( 'Delete', 'shopglut' ), danger: true },
-                  ],
-                  onClick: ({ key }) => (key === 'delete' ? Modal.confirm({ title: sprintf( __( 'Delete %d layouts?', 'shopglut' ), selected.length ), okButtonProps: { danger: true }, onOk: () => bulk('delete') }) : bulk(key)),
-                }}>
-                  <Button>{sprintf( __( 'Bulk actions (%d)', 'shopglut' ), selected.length )}</Button>
-                </Dropdown>
-              ) : null}
-              <Input allowClear placeholder={__( 'Search by name', 'shopglut' )} prefix={<FontAwesomeIcon icon={faMagnifyingGlass} />} onPressEnter={(e) => { setSearch(e.target.value); setPage(1); }} onChange={(e) => { if (!e.target.value) { setSearch(''); setPage(1); } }} style={{ width: 240 }} />
-            </div>
-          </div>
-
-          <Table
-            rowKey="id"
-            loading={loading}
-            columns={columns}
-            dataSource={data ? data.items : []}
-            rowSelection={{ selectedRowKeys: selected, onChange: setSelected }}
-            pagination={{ current: page, pageSize: 20, total: data ? data.total : 0, onChange: setPage, hideOnSinglePage: true, showSizeChanger: false }}
-            locale={{
-              emptyText: (
-                <Empty description={search || status ? __( 'Nothing matches.', 'shopglut' ) : sprintf( __( 'No %s yet. Create one from a template.', 'shopglut' ), (info.layouts_label || __( 'Layouts', 'shopglut' )).toLowerCase() )}>
-                  {!search && !status ? newButton : null}
-                </Empty>
-              ),
-            }}
-          />
-        </div>
+        <ModuleHeader module={module} description={data ? data.module.description : ''} />
+        {data ? null : <div className="sg-designs-more"><Spin size="large" /></div>}
+        {designs.length ? <TemplateGallery module={module} title={__( 'Page designs', 'shopglut' )} cards={designs} onChanged={load} /> : null}
+        {others.length ? <TemplateGallery module={module} title={__( 'Templates', 'shopglut' )} cards={others} onChanged={load} templatesOnly={templatesOnly} /> : null}
       </div>
-
-      <TemplatePicker open={picker} templates={templates} label={label} onClose={() => setPicker(false)} onCreate={create} />
     </div>
   );
 }

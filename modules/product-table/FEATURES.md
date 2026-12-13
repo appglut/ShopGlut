@@ -1,5 +1,7 @@
 # Product Table: Feature Spec
 
+> Old plan. What is built now is listed in `shopglut-product-table-features.md`.
+
 - **ID**: `product-table` · **Plugin**: ShopGlut · **Code**: `modules/product-table/module.php`
 - **Benchmarked against**: WooCommerce Product Table by Barn2, Woo Product Table Pro (CodeCanyon 3.3k), Product Table for WooCommerce (5k)
 

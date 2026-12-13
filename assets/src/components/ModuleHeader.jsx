@@ -1,37 +1,60 @@
-import React from 'react';
+import React, { useLayoutEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { __ } from '@wordpress/i18n';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { _admin, _modules } from './adminData';
-import { moduleIcon } from './icons';
+import { _admin, _modules, _pg } from './adminData';
+import { faStar } from '@fortawesome/free-solid-svg-icons';
 import { applyFilters } from '../extend';
 
 /**
- * Title row of a module page, with its tabs (Layouts | Settings | tabs added by add-ons).
+ * Tabs row of a module page (Layouts | Settings | tabs added by add-ons).
  */
-export default function ModuleHeader({ module, description = '', actions = null }) {
+export default function ModuleHeader({ module, actions = null }) {
+  // On a settings panel the Pro button sits in the panel header, just before "Save Changes".
+  const [slot, setSlot] = useState(null);
+  // Layout effect: moved before the first paint, so the button never flashes in its old place.
+  useLayoutEffect(() => {
+    const save = document.querySelector('.sg-panel-wrap .agf-header-actions .agf-save');
+    if (!save) return undefined;
+    const el = document.createElement('span');
+    save.parentNode.insertBefore(el, save);
+    setSlot(el);
+    return () => el.remove();
+  }, []);
+
   const m = _modules[module] || { title: module };
-  const tab = _admin.tab === 'settings' || !m.layouts ? 'settings' : 'layouts';
+  const hasAttributes = module === 'product-swatches';
+  let tab = _admin.tab === 'settings' || !m.layouts ? 'settings' : 'layouts';
+  if (hasAttributes && _admin.tab !== 'settings') tab = /-templates$/.test(_admin.page) ? 'templates' : 'attributes';
 
   const tabs = applyFilters('shopglut.module.tabs', [
-    ...(m.layouts ? [{ key: 'layouts', label: m.layouts_label || __( 'Layouts', 'shopglut' ), href: m.url }] : []),
+    ...(hasAttributes ? [
+      { key: 'attributes', label: __( 'Attributes', 'shopglut' ), href: m.url },
+      { key: 'templates', label: __( 'Templates', 'shopglut' ), href: m.url + '-templates' },
+    ] : []),
+    ...(m.layouts && !hasAttributes ? [{ key: 'layouts', label: __( 'Templates', 'shopglut' ), href: m.url }] : []),
     ...(m.has_settings ? [{ key: 'settings', label: __( 'Settings', 'shopglut' ), href: m.settings_url }] : []),
   ], { module });
 
+  // No title section: only what is needed to move around the module, and nothing at all without it.
+  const showTabs = tabs.length > 1;
+  // Modules with a button to the list of their Pro features, with or without Pro.
+  const showPro = ['wishlist', 'product-swatches'].includes(module);
+  const proLink = showPro ? (
+    <a className="sg-pro-link" href={_pg.pro_page + '&module=' + module}><FontAwesomeIcon icon={faStar} /> {__( 'Pro Features', 'shopglut' )}</a>
+  ) : null;
+  const moved = slot && proLink ? createPortal(proLink, slot) : null;
+  if (!showTabs && !actions && (!proLink || slot)) return moved;
+
   return (
     <div className="sg-module-head">
-      <div className="sg-module-title">
-        <span className="sg-module-icon"><FontAwesomeIcon icon={moduleIcon(m.icon)} /></span>
-        <div>
-          <h1 className="sg-title">{m.title}</h1>
-          {description ? <p className="sg-subtitle">{description}</p> : null}
-        </div>
-      </div>
       <div className="sg-module-side">
-        {tabs.length > 1 ? (
+        {showTabs ? (
           <div className="sg-tabs">
             {tabs.map((t) => <a key={t.key} href={t.href} className={t.key === tab ? 'active' : ''}>{t.label}</a>)}
           </div>
         ) : null}
+        {slot ? moved : proLink}
         {actions}
       </div>
     </div>

@@ -24,7 +24,8 @@ class ShopGlut_Side_Cart {
      */
     public static function options() {
         $values = appglut_get_option(ShopGlut_Panels::module_option('side-cart'));
-        return is_array($values) ? $values : array();
+        // A product page design can change some of these on its own page.
+        return apply_filters('shopglut_module_options', is_array($values) ? $values : array(), 'side-cart');
     }
 
     /**
@@ -184,7 +185,7 @@ class ShopGlut_Side_Cart {
         if ($settings['enable_mini_cart']) {
             // Skip cart page redirect
             if ($settings['skip_cart_page']) {
-                add_filter('woocommerce_get_checkout_url', array($this, 'skip_cart_page_redirect'));
+                add_action('template_redirect', array($this, 'skip_cart_page_redirect'), 20);
             }
 
             // Initialize mini cart functionality
@@ -236,12 +237,12 @@ class ShopGlut_Side_Cart {
     /**
      * Skip cart page and redirect to checkout
      */
-    public function skip_cart_page_redirect($url) {
-        // If on cart page, redirect to checkout
-        if (is_cart()) {
-            return wc_get_checkout_url();
+    public function skip_cart_page_redirect() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only reads which kind of request this is.
+        if (is_cart() && !WC()->cart->is_empty() && !isset($_GET['shopglut_cart_share']) && !isset($_GET['remove_item']) && !isset($_GET['undo_item'])) {
+            wp_safe_redirect(wc_get_checkout_url());
+            exit;
         }
-        return $url;
     }
 
     public function enqueue_mini_cart_assets() {
@@ -258,6 +259,10 @@ class ShopGlut_Side_Cart {
             'auto_open' => $settings['auto_open_on_add'],
             'auto_close_time' => $settings['auto_close_time'],
             'enable_undo_removal' => $settings['enable_undo_removal'],
+            'confirm_remove' => (int) self::o('confirm-remove', 1),
+            'confirm_empty' => (int) self::o('confirm-empty', 1),
+            'ajax_product' => function_exists('is_product') && is_product() && self::o('ajax-product-page', 0) ? 1 : 0,
+            'celebrate' => (int) self::o('celebrate', 0),
             'basket_count_type' => $settings['basket_count_type'],
             'max_quantity_message' => $settings['max_quantity_message'],
             'undo_timeout' => 10000, // 10 seconds to undo
@@ -278,6 +283,7 @@ class ShopGlut_Side_Cart {
                 'fill_required' => __('Please fill all required fields', 'shopglut'),
                 'sending' => __('Sending...', 'shopglut'),
                 'cart_sent' => __('Cart shared successfully!', 'shopglut'),
+                'send_failed' => __('Failed to send email', 'shopglut'),
                 'send_email' => __('Send Email', 'shopglut'),
                 'undo' => __('Undo', 'shopglut'),
                 'empty_cart_confirm' => __('Are you sure you want to empty your cart?', 'shopglut'),
@@ -294,6 +300,8 @@ class ShopGlut_Side_Cart {
                 'return_to_shop' => $settings['return_to_shop_button_text']
             )
         ));
+
+        wp_add_inline_style('shopglut-side-cart', $this->more_css());
 
         // Add custom CSS
         if (!empty($settings['custom_css'])) {
@@ -430,12 +438,12 @@ class ShopGlut_Side_Cart {
     }
 
     public function render_mini_cart_html() {
-        if (!class_exists('WooCommerce')) {
+        if (!class_exists('WooCommerce') || ShopGlut_Design_Modules::hidden('side-cart')) {
             return;
         }
 
         $settings = $this->getSettings();
-        if (!$settings['enable_mini_cart']) {
+        if (!$settings['enable_mini_cart'] || self::hidden_here()) {
             return;
         }
 
@@ -601,8 +609,9 @@ class ShopGlut_Side_Cart {
             return $items;
         }
 
-        // Only add to primary navigation menu
-        if (isset($args->theme_location) && $args->theme_location !== 'primary') {
+        // Only add to the chosen navigation menu
+        $location = self::text('menu-location', 'primary');
+        if (isset($args->theme_location) && $args->theme_location !== $location) {
             return $items;
         }
 
@@ -612,7 +621,7 @@ class ShopGlut_Side_Cart {
         }
 
         $settings = $this->getSettings();
-        if (!$settings['show_in_menu']) {
+        if (!$settings['show_in_menu'] || self::hidden_here()) {
             return $items;
         }
 
@@ -622,21 +631,31 @@ class ShopGlut_Side_Cart {
 
         $cart_icon = $this->get_cart_icon_html($settings['cart_icon_style']);
 
-        $cart_item = sprintf(
-            '<li class="shopglut-menu-cart-item menu-item">
-                <a href="#" class="shopglut-menu-cart">
-                    %s
-                    <span class="shopglut-menu-cart-count">%d</span>
-                </a>
-            </li>',
-            $cart_icon,
-            $cart_count_display
-        );
+        $show = self::o('menu-display', 'count');
+        $inner = $cart_icon;
+        if ('total' !== $show) {
+            $inner .= '<span class="shopglut-menu-cart-count"' . ($cart_count_display ? '' : ' style="display:none"') . '>' . (int) $cart_count_display . '</span>';
+        }
+        if ('count' !== $show) {
+            $inner .= ' <span class="sg-sc-menu-total">' . wp_kses_post($cart_total) . '</span>';
+        }
+        $class = '';
+        $style = '';
+        if (self::o('menu-hide-empty', 0)) {
+            $class = ' sg-hide-empty';
+            $style = $cart_count_display ? '' : ' style="display:none"';
+        }
+        $cart_item = '<li class="shopglut-menu-cart-item menu-item' . $class . '"' . $style . '><a href="#" class="shopglut-menu-cart">' . $inner . '</a></li>';
 
         return $items . $cart_item;
     }
 
     private function get_cart_icon_html($icon_style) {
+        // Pro can put its own picture here; the callback escapes it.
+        $own = (string) apply_filters('shopglut_side_cart_icon_html', '', $icon_style);
+        if ('' !== $own) {
+            return $own;
+        }
         switch($icon_style) {
             case 'bag':
                 return '<svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M7 4V2C7 1.45 7.45 1 8 1H16C16.55 1 17 1.45 17 2V4H20C20.55 4 21 4.45 21 5S20.55 6 20 6H19V19C19 20.1 18.1 21 17 21H7C5.9 21 5 20.1 5 19V6H4C3.45 6 3 5.55 3 5S3.45 4 4 4H7ZM9 3V4H15V3H9ZM7 6V19H17V6H7Z"/></svg>';
@@ -687,12 +706,23 @@ class ShopGlut_Side_Cart {
         }
 
         $cart_items = WC()->cart->get_cart();
+        if (!$this->getSettings()['enable_cart_share'] || !$cart_items) {
+            wp_send_json_error(array('message' => __('Cart is empty', 'shopglut')));
+        }
+        // The form is open to everyone, so each visitor may send only a few mails an hour.
+        $limit_key = 'shopglut_sc_mail_' . md5((string) (isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : ''));
+        $sent_so_far = (int) get_transient($limit_key);
+        if ($sent_so_far >= 5) {
+            wp_send_json_error(array('message' => __('Too many emails. Please try again later.', 'shopglut')));
+        }
+        set_transient($limit_key, $sent_so_far + 1, HOUR_IN_SECONDS);
         $cart_html = $this->generate_cart_email_html($cart_items, $sender_name, $message, $sender_email);
 
         /* translators: %s: Name of person sharing the cart */
         $subject = sprintf(__('Cart shared by %s', 'shopglut'), $sender_name);
         $headers = array('Content-Type: text/html; charset=UTF-8');
-        $headers[] = 'From: ' . $sender_name . ' <' . $sender_email . '>';
+        // Sent by the shop; the visitor's address only receives replies.
+        $headers[] = 'Reply-To: ' . str_replace(array('<', '>', ',', '"'), '', $sender_name) . ' <' . $sender_email . '>';
 
         $sent = wp_mail($recipient_email, $subject, $cart_html, $headers);
 
@@ -703,75 +733,123 @@ class ShopGlut_Side_Cart {
         }
     }
 
+    /** Whether the shop owner hid the cart on the page being shown. */
+    public static function hidden_here() {
+        if (is_admin()) {
+            return false;
+        }
+        $hide = (self::o('hide-on-cart', 0) && is_cart()) || (self::o('hide-on-checkout', 0) && is_checkout());
+        $ids = array_filter(array_map('absint', explode(',', (string) self::o('hide-on-ids', ''))));
+        if (!$hide && $ids) {
+            $hide = in_array((int) get_queried_object_id(), $ids, true) && is_singular();
+        }
+        return (bool) apply_filters('shopglut_side_cart_hidden', $hide);
+    }
+
+    /** Styles of the parts added since the first version. */
+    private function more_css() {
+        // A long footer scrolls by itself, so the items stay readable on short screens.
+        $css = '.shopglut-mini-cart-sidebar .shopglut-cart-items{flex:1 1 0;min-height:38%;overflow-y:auto}.shopglut-mini-cart-sidebar .shopglut-cart-footer{flex:0 1 auto;max-height:55%;overflow-y:auto}'
+            . '.sg-sc-share[hidden]{display:none}.sg-sc-share{position:fixed;inset:0;z-index:9999999;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}'
+            . '.sg-sc-share-box{background:#fff;color:#333;border-radius:10px;padding:24px;width:100%;max-width:440px;max-height:90vh;overflow:auto;margin:0}.sg-sc-share-box h3{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px;font-size:18px;color:#333}'
+            . '.sg-sc-share-box label{display:block;font-size:13px;font-weight:600;margin:0 0 10px}.sg-sc-share-box input,.sg-sc-share-box textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px;border:1px solid #ddd;border-radius:4px}'
+            . '.sg-sc-share-note{margin:0 0 8px;font-size:13px;word-break:break-all}.sg-sc-share-actions{display:flex;justify-content:flex-end;gap:8px;margin:0}.sg-sc-share-box button{padding:9px 16px;border-radius:4px;border:1px solid #ddd;background:#fff;color:#333;cursor:pointer}.sg-sc-share-box button.sg-sc-share-send{background:#2271b1;border-color:#2271b1;color:#fff}.sg-sc-share-box .sg-sc-share-close{border:0;padding:0 4px;font-size:22px}'
+            . '.sg-sc-offer{display:block;width:100%;text-align:left;margin-top:6px;padding:7px 10px;border:1px dashed var(--sg-primary-color,#2271b1);border-radius:6px;background:transparent;color:inherit;cursor:pointer}'
+            . '.shopglut-cart-fee,.shopglut-cart-shipping,.shopglut-cart-tax,.shopglut-cart-total{display:flex;justify-content:space-between;padding:2px 0}.shopglut-cart-total{font-weight:700}.shopglut-cart-item-price del{opacity:.55;margin-right:4px}.shopglut-cart-item dl.variation{display:flex;flex-wrap:wrap;gap:0 4px;margin:0 0 4px;font-size:12px;opacity:.75}.shopglut-cart-item dl.variation dd{margin:0 8px 0 0}.shopglut-cart-item dl.variation dd p{margin:0}'
+            . '.sg-sc-confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}.sg-sc-confetti i{position:absolute;top:-12px;width:8px;height:12px;animation:sg-sc-fall 1.6s ease-in forwards}@keyframes sg-sc-fall{to{transform:translateY(100vh) rotate(540deg);opacity:.2}}'
+            // A window in the middle instead of a drawer.
+            . '.shopglut-mini-cart-sidebar.layout-popup{top:50%!important;left:50%!important;right:auto!important;height:auto;max-height:86vh;max-width:94vw;border-radius:14px;overflow:hidden;transform:translate(-50%,-50%) scale(.94)!important;opacity:0;visibility:hidden;transition:opacity .2s,transform .2s}.shopglut-mini-cart-sidebar.layout-popup.active{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1)!important}';
+        if (self::o('hide-on-mobile', 0)) {
+            $css .= '@media (max-width:767px){.shopglut-floating-cart,.shopglut-menu-cart-item{display:none!important}}';
+        }
+        if (self::o('hide-on-desktop', 0)) {
+            $css .= '@media (min-width:768px){.shopglut-floating-cart,.shopglut-menu-cart-item{display:none!important}}';
+        }
+        return $css;
+    }
+
+    /** A side cart setting, or the default. */
+    public static function o($key, $default = '') {
+        $options = self::options();
+        return isset($options[$key]) && !is_array($options[$key]) ? $options[$key] : $default;
+    }
+
+    /** A text setting; an empty box means the default wording. */
+    public static function text($key, $default) {
+        $value = trim((string) self::o($key, ''));
+        return '' === $value ? $default : $value;
+    }
+
     private function get_cart_contents_html() {
         ob_start();
 
-        $cart = WC()->cart;
-        $cart_items = $cart->get_cart();
-        $cart_count = $cart->get_cart_contents_count();
-        $cart_total = $cart->get_cart_total();
-        $cart_subtotal = $cart->get_cart_subtotal();
         $settings = $this->getSettings();
-
-        // Get settings exactly like the original template
-        $options = self::options();
-        $show_images = isset($options['show-product-images']) && !is_array($options['show-product-images']) ? $options['show-product-images'] : 1;
-        $show_quantity_controls = isset($options['enable-quantity-controls']) && !is_array($options['enable-quantity-controls']) ? $options['enable-quantity-controls'] : 1;
-
-        // Empty cart settings
-        $show_shop_now_button = $settings['show_shop_now_button'];
-        $shop_now_button_text = $settings['shop_now_button_text'];
-        $show_return_to_shop_button = $settings['show_return_to_shop_button'];
-        $return_to_shop_button_text = $settings['return_to_shop_button_text'];
-        $empty_cart_message = $settings['empty_cart_message'];
-
-        // Product display settings
-        $thumbnail_size = $settings['product_thumbnail_size'];
+        $cart_items = WC()->cart->get_cart();
+        $thumbnail_size = $settings['product_thumbnail_size'] > 0 ? $settings['product_thumbnail_size'] : 60;
         $thumbnail_shape = $settings['product_thumbnail_shape'];
         $title_max_length = $settings['product_title_max_length'];
+        $link_mode = self::o('item-link', 'same');
+        $price_mode = self::o('price-mode', 'unit');
 
         if (empty($cart_items)) : ?>
             <div class="shopglut-cart-empty">
                 <?php echo ShopGlut_Side_Cart::icon('shopping-cart'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-                <p><?php echo esc_html($empty_cart_message); ?></p>
+                <p><?php echo esc_html($settings['empty_cart_message']); ?></p>
 
-                <?php if ($show_shop_now_button) : ?>
+                <?php if ($settings['show_shop_now_button']) : ?>
                     <a href="<?php echo esc_url(wc_get_page_permalink('shop')); ?>" class="shopglut-shop-now-button shopglut-cart-button-primary">
-                        <?php echo esc_html($shop_now_button_text); ?>
+                        <?php echo esc_html($settings['shop_now_button_text']); ?>
                     </a>
                 <?php endif; ?>
 
-                <?php if ($show_return_to_shop_button) : ?>
+                <?php if ($settings['show_return_to_shop_button']) : ?>
                     <a href="<?php echo esc_url(wc_get_page_permalink('shop')); ?>" class="shopglut-return-to-shop-button">
-                        <?php echo esc_html($return_to_shop_button_text); ?>
+                        <?php echo esc_html($settings['return_to_shop_button_text']); ?>
                     </a>
                 <?php endif; ?>
             </div>
+            <?php do_action('shopglut_side_cart_after_empty'); ?>
         <?php else : ?>
-            <?php foreach ($cart_items as $cart_item_key => $cart_item) :
+            <?php
+            if (self::o('reverse-items', 0)) {
+                $cart_items = array_reverse($cart_items, true);
+            }
+            foreach ($cart_items as $cart_item_key => $cart_item) :
                 $_product = apply_filters('woocommerce_cart_item_product', $cart_item['data'], $cart_item, $cart_item_key);
-                $product_id = apply_filters('woocommerce_cart_item_product_id', $cart_item['product_id'], $cart_item, $cart_item_key);
 
-                if ($_product && $_product->exists() && $cart_item['quantity'] > 0 && apply_filters('woocommerce_cart_item_visible', true, $cart_item, $cart_item_key)) :
-                    $product_permalink = apply_filters('woocommerce_cart_item_permalink', $_product->is_visible() ? $_product->get_permalink($cart_item) : '', $cart_item, $cart_item_key);
+                if ($_product && $_product->exists() && $cart_item['quantity'] > 0 && apply_filters('woocommerce_widget_cart_item_visible', true, $cart_item, $cart_item_key)) :
+                    $permalink = 'none' === $link_mode ? '' : apply_filters('woocommerce_cart_item_permalink', $_product->is_visible() ? $_product->get_permalink($cart_item) : '', $cart_item, $cart_item_key);
+                    $target = 'new' === $link_mode ? ' target="_blank" rel="noopener"' : '';
 
-                    // Truncate title if max length is set
                     $product_name = $_product->get_name();
-                    if ($title_max_length > 0 && strlen($product_name) > $title_max_length) {
-                        $product_name = substr($product_name, 0, $title_max_length) . '...';
+                    if ($title_max_length > 0 && mb_strlen($product_name) > $title_max_length) {
+                        $product_name = mb_substr($product_name, 0, $title_max_length) . '…';
+                    }
+                    $product_name = apply_filters('woocommerce_cart_item_name', $product_name, $cart_item, $cart_item_key);
+
+                    if ('line' === $price_mode) {
+                        $price = WC()->cart->get_product_subtotal($_product, $cart_item['quantity']);
+                    } else {
+                        $price = WC()->cart->get_product_price($_product);
+                    }
+                    $price = apply_filters('woocommerce_cart_item_price', $price, $cart_item, $cart_item_key);
+                    if (self::o('strike-price', 0) && $_product->is_on_sale() && (float) $_product->get_regular_price() > (float) $_product->get_price()) {
+                        $times = 'line' === $price_mode ? $cart_item['quantity'] : 1;
+                        $regular = wc_get_price_to_display($_product, array('price' => $_product->get_regular_price(), 'qty' => $times, 'display_context' => 'cart'));
+                        $price = '<del>' . wc_price($regular) . '</del> ' . $price;
                     }
                     ?>
 
-                    <div class="shopglut-cart-item" data-cart-key="<?php echo esc_attr($cart_item_key); ?>" data-thumbnail-shape="<?php echo esc_attr($thumbnail_shape); ?>" data-thumbnail-size="<?php echo esc_attr($thumbnail_size); ?>">
+                    <div class="shopglut-cart-item<?php echo !empty($cart_item['sg_gift']) ? ' is-gift' : ''; ?>" data-cart-key="<?php echo esc_attr($cart_item_key); ?>" data-thumbnail-shape="<?php echo esc_attr($thumbnail_shape); ?>" data-thumbnail-size="<?php echo esc_attr($thumbnail_size); ?>">
 
-                        <?php if ($show_images) : ?>
+                        <?php if ($settings['show_product_images']) : ?>
                             <div class="shopglut-cart-item-image" style="width: <?php echo esc_attr($thumbnail_size); ?>px;">
                                 <?php
                                 $thumbnail = apply_filters('woocommerce_cart_item_thumbnail', $_product->get_image(array($thumbnail_size, $thumbnail_size)), $cart_item, $cart_item_key);
-                                if (!$product_permalink) {
-                                    echo wp_kses_post($thumbnail); // WooCommerce thumbnail is filtered and safe
+                                if (!$permalink) {
+                                    echo wp_kses_post($thumbnail);
                                 } else {
-                                    printf('<a href="%s">%s</a>', esc_url($product_permalink), wp_kses_post($thumbnail)); // WooCommerce thumbnail is filtered and safe
+                                    printf('<a href="%s"%s>%s</a>', esc_url($permalink), $target, wp_kses_post($thumbnail)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed attributes.
                                 }
                                 ?>
                             </div>
@@ -780,30 +858,32 @@ class ShopGlut_Side_Cart {
                         <div class="shopglut-cart-item-details">
                             <h4 class="shopglut-cart-item-name">
                                 <?php
-                                if (!$product_permalink) {
-                                    echo esc_html($product_name);
+                                if (!$permalink) {
+                                    echo wp_kses_post($product_name);
                                 } else {
-                                    printf('<a href="%s">%s</a>', esc_url($product_permalink), esc_html($product_name));
+                                    printf('<a href="%s"%s>%s</a>', esc_url($permalink), $target, wp_kses_post($product_name)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed attributes.
                                 }
                                 ?>
                             </h4>
+                            <?php
+                            // Chosen variation and anything else a product adds to its cart line.
+                            echo wp_kses_post(wc_get_formatted_cart_item_data($cart_item));
+                            ?>
 
                             <div class="shopglut-cart-item-price">
-                                <?php echo wp_kses_post(apply_filters('woocommerce_cart_item_price', WC()->cart->get_product_price($_product), $cart_item, $cart_item_key)); // WooCommerce price is filtered and safe ?>
+                                <?php echo wp_kses_post($price); ?>
                             </div>
 
-                            <?php if ($show_quantity_controls) : ?>
+                            <?php if (!empty($cart_item['sg_gift'])) : ?>
+                                <div class="shopglut-cart-item-quantity-text"><?php esc_html_e('Free gift', 'shopglut'); ?></div>
+                            <?php elseif ($settings['enable_quantity_controls'] && !$_product->is_sold_individually()) : ?>
                                 <div class="shopglut-cart-item-quantity">
                                     <div class="shopglut-quantity-controls">
-                                        <button class="shopglut-quantity-btn minus" type="button">
+                                        <button class="shopglut-quantity-btn minus" type="button" aria-label="<?php esc_attr_e('Less', 'shopglut'); ?>">
                                             <?php echo ShopGlut_Side_Cart::icon('minus'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                                         </button>
-                                        <input type="number"
-                                               class="shopglut-quantity-input"
-                                               value="<?php echo esc_attr($cart_item['quantity']); ?>"
-                                               min="1"
-                                               data-cart-key="<?php echo esc_attr($cart_item_key); ?>" />
-                                        <button class="shopglut-quantity-btn plus" type="button">
+                                        <input type="number" class="shopglut-quantity-input" value="<?php echo esc_attr($cart_item['quantity']); ?>" min="1" data-cart-key="<?php echo esc_attr($cart_item_key); ?>" />
+                                        <button class="shopglut-quantity-btn plus" type="button" aria-label="<?php esc_attr_e('More', 'shopglut'); ?>">
                                             <?php echo ShopGlut_Side_Cart::icon('plus'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                                         </button>
                                     </div>
@@ -816,17 +896,17 @@ class ShopGlut_Side_Cart {
                                     ?>
                                 </div>
                             <?php endif; ?>
+                            <?php do_action('shopglut_side_cart_item_actions', $cart_item_key, $cart_item); ?>
                         </div>
 
-                        <button class="shopglut-cart-item-remove"
-                                data-cart-key="<?php echo esc_attr($cart_item_key); ?>"
-                                aria-label="<?php echo esc_attr__('Remove item', 'shopglut'); ?>">
+                        <button class="shopglut-cart-item-remove" data-cart-key="<?php echo esc_attr($cart_item_key); ?>" aria-label="<?php echo esc_attr__('Remove item', 'shopglut'); ?>">
                             <?php echo ShopGlut_Side_Cart::icon('trash'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                         </button>
                     </div>
 
                 <?php endif; ?>
             <?php endforeach; ?>
+            <?php do_action( 'shopglut_side_cart_after_items' ); ?>
         <?php endif;
 
         return ob_get_clean();
@@ -855,7 +935,7 @@ class ShopGlut_Side_Cart {
 
         $html .= '</tbody></table>';
         $html .= '<p style="font-size: 18px; font-weight: bold; text-align: right; margin-top: 20px;">Total: ' . WC()->cart->get_cart_total() . '</p>';
-        $html .= '<p style="text-align: center; margin-top: 30px;"><a href="' . esc_url(wc_get_cart_url()) . '" style="background: #2271b1; color: white; padding: 12px 30px; text-decoration: none; border-radius: 4px; display: inline-block;">View Cart</a></p>';
+        $html .= '<p style="text-align: center; margin-top: 30px;"><a href="' . esc_url($this->share_link()) . '" style="background: #2271b1; color: white; padding: 12px 30px; text-decoration: none; border-radius: 4px; display: inline-block;">' . esc_html__('Add these to my cart', 'shopglut') . '</a></p>';
         $html .= '</body></html>';
 
         return $html;
@@ -895,6 +975,7 @@ class ShopGlut_Side_Cart {
     }
 
     public function ajax_remove_cart_item() {
+        check_ajax_referer('shopglut_side_cart', 'nonce');
         // Alternative security validation approach
         // Since standard WordPress nonce is failing in this environment,
         // we'll use a combination of session-based and referer validation
@@ -1077,43 +1158,30 @@ class ShopGlut_Side_Cart {
         ));
     }
 
+    /** Keep the cart's lines for a week under an unguessable code and return the link that adds them. */
+    private function share_link() {
+        $lines = array();
+        foreach (WC()->cart->get_cart() as $item) {
+            if (empty($item['sg_gift'])) {
+                $lines[] = array((int) $item['product_id'], (int) $item['quantity'], (int) $item['variation_id'], (array) $item['variation']);
+            }
+        }
+        if (!$lines) {
+            return '';
+        }
+        $token = wp_generate_password(20, false);
+        set_transient('shopglut_sc_share_' . $token, $lines, WEEK_IN_SECONDS);
+        return add_query_arg('shopglut_cart_share', $token, wc_get_cart_url());
+    }
+
     public function ajax_generate_share_url() {
         check_ajax_referer('shopglut_side_cart', 'nonce');
 
-        if (!class_exists('WooCommerce')) {
-            wp_send_json_error(array('message' => 'WooCommerce not active'));
+        $link = $this->getSettings()['enable_cart_share'] && WC()->cart ? $this->share_link() : '';
+        if (!$link) {
+            wp_send_json_error(array('message' => __('Cart is empty', 'shopglut')));
         }
-
-        $cart_items = WC()->cart->get_cart();
-
-        if (empty($cart_items)) {
-            wp_send_json_error(array('message' => 'Cart is empty'));
-        }
-
-        // Create a simple cart data array
-        $cart_data = array();
-        foreach ($cart_items as $cart_item_key => $cart_item) {
-            $cart_data[] = array(
-                'product_id' => $cart_item['product_id'],
-                'variation_id' => isset($cart_item['variation_id']) ? $cart_item['variation_id'] : 0,
-                'quantity' => $cart_item['quantity']
-            );
-        }
-
-        // Generate a unique ID for this cart
-        $share_id = wp_generate_password(12, false);
-
-        // Cart sharing functionality removed - transient storage disabled
-
-        // Generate the share URL
-        $share_url = add_query_arg(array(
-            'shopglut_cart_share' => $share_id
-        ), home_url());
-
-        wp_send_json_success(array(
-            'share_url' => $share_url,
-            'share_id' => $share_id
-        ));
+        wp_send_json_success(array('share_url' => $link));
     }
 
     public function ajax_get_mini_cart() {
@@ -1129,6 +1197,7 @@ class ShopGlut_Side_Cart {
         wp_send_json_success(array(
             'items_html' => $items_html,
             'footer_html' => $footer_html,
+            'display_count' => $this->get_cart_count(WC()->cart->get_cart()),
             'cart_count' => WC()->cart->get_cart_contents_count(),
             'cart_total' => WC()->cart->get_cart_total(),
             'cart_subtotal' => WC()->cart->get_cart_subtotal()
@@ -1138,79 +1207,55 @@ class ShopGlut_Side_Cart {
     private function get_cart_footer_html() {
         ob_start();
 
-        // Get settings exactly like the original template
-        $options = self::options();
-        $show_shipping = isset($options['show-shipping-calculator']) && !is_array($options['show-shipping-calculator']) ? $options['show-shipping-calculator'] : 0;
-        $show_cart_share = isset($options['enable-cart-share']) && !is_array($options['enable-cart-share']) ? $options['enable-cart-share'] : 1;
-        $show_continue_shopping = isset($options['show-continue-shopping']) && !is_array($options['show-continue-shopping']) ? $options['show-continue-shopping'] : 1;
-        $show_empty_cart_button = isset($options['show-empty-cart-button']) && !is_array($options['show-empty-cart-button']) ? $options['show-empty-cart-button'] : 1;
+        $settings = $this->getSettings();
+        $cart = WC()->cart;
+        $cart_items = $cart->get_cart();
+        if (empty($cart_items)) {
+            return ob_get_clean();
+        }
+        $cart->calculate_totals();
 
-        // Coupon settings
-        $enable_coupons = isset($options['enable-coupons']) && !is_array($options['enable-coupons']) ? $options['enable-coupons'] : 1;
-        $coupon_collapsible = isset($options['coupon-collapsible']) && !is_array($options['coupon-collapsible']) ? $options['coupon-collapsible'] : 1;
-        $coupon_default_expanded = isset($options['coupon-default-expanded']) && !is_array($options['coupon-default-expanded']) ? $options['coupon-default-expanded'] : 0;
+        $row = static function ($class, $label, $amount) {
+            echo '<div class="' . esc_attr($class) . '"><span class="' . esc_attr($class) . '-label">' . esc_html($label) . '</span><span class="' . esc_attr($class) . '-amount">' . wp_kses_post($amount) . '</span></div>';
+        };
 
-        // Cart totals settings
-        $show_discount_amount = isset($options['show-discount-amount']) && !is_array($options['show-discount-amount']) ? $options['show-discount-amount'] : 1;
-        $show_savings_amount = isset($options['show-savings-amount']) && !is_array($options['show-savings-amount']) ? $options['show-savings-amount'] : 1;
-        $savings_label_text = isset($options['savings-label-text']) && !is_array($options['savings-label-text']) ? $options['savings-label-text'] : __('You Save:', 'shopglut');
-        $show_order_summary = isset($options['show-order-summary']) && !is_array($options['show-order-summary']) ? $options['show-order-summary'] : 0;
-        $cart_footer_action = isset($options['cart-footer-action']) && !is_array($options['cart-footer-action']) ? $options['cart-footer-action'] : 'close';
-        $display_total_option = isset($options['display-total-option']) && !is_array($options['display-total-option']) ? $options['display-total-option'] : 'subtotal';
-
-        $cart_subtotal = WC()->cart->get_cart_subtotal();
-        $cart_total = WC()->cart->get_cart_total();
-        $cart_items = WC()->cart->get_cart();
-        $applied_coupons = WC()->cart->get_coupons();
-
-        // Calculate discount totals
-        $discount_total = WC()->cart->get_cart_discount_total();
-        $discount_tax_total = WC()->cart->get_cart_discount_tax_total();
-
-        // Calculate regular total (without discounts) for savings calculation
-        $regular_total = 0;
+        // What sale prices and coupons take off.
+        $saved = (float) $cart->get_discount_total();
         foreach ($cart_items as $cart_item) {
             $product = $cart_item['data'];
-            $regular_total += $product->get_regular_price() * $cart_item['quantity'];
+            $saved += max(0, (float) $product->get_regular_price() - (float) $product->get_price()) * $cart_item['quantity'];
         }
-        $savings_amount = $regular_total - WC()->cart->get_total('edit');
-        ?>
 
-        <?php if (!empty($cart_items)) : ?>
-            <?php
-            // Display Subtotal or Total based on setting
-            $display_amount = $display_total_option === 'total' ? $cart_total : $cart_subtotal;
-            $display_label = $display_total_option === 'total' ? __('Total:', 'shopglut') : __('Subtotal:', 'shopglut');
-            ?>
-            <div class="shopglut-cart-subtotal">
-                <span class="shopglut-cart-subtotal-label"><?php echo esc_html($display_label); ?></span>
-                <span class="shopglut-cart-subtotal-amount"><?php echo wp_kses_post($display_amount); ?></span>
-            </div>
+        if ('total' === $settings['display_total_option']) {
+            $row('shopglut-cart-subtotal', __('Total:', 'shopglut'), $cart->get_total());
+        } else {
+            $row('shopglut-cart-subtotal', __('Subtotal:', 'shopglut'), $cart->get_cart_subtotal());
+        }
+        if ($settings['show_discount_amount'] && $cart->get_discount_total() > 0) {
+            $row('shopglut-cart-discount', __('Discount:', 'shopglut'), '-' . wc_price($cart->get_discount_total()));
+        }
+        foreach ($cart->get_fees() as $fee) {
+            $row('shopglut-cart-fee', $fee->name . ':', wc_price($fee->total));
+        }
+        if (self::o('show-shipping-line', 0) && $cart->needs_shipping() && $cart->show_shipping()) {
+            $row('shopglut-cart-shipping', __('Shipping:', 'shopglut'), wc_price($cart->get_shipping_total() + ($cart->display_prices_including_tax() ? $cart->get_shipping_tax() : 0)));
+        }
+        if (self::o('show-tax-line', 0) && wc_tax_enabled() && $cart->get_total_tax() > 0) {
+            $row('shopglut-cart-tax', __('Tax:', 'shopglut'), wc_price($cart->get_total_tax()));
+        }
+        if (self::o('show-total-line', 0) && 'total' !== $settings['display_total_option']) {
+            $row('shopglut-cart-total', __('Total:', 'shopglut'), $cart->get_total());
+        }
+        if ($settings['show_savings_amount'] && $saved > 0) {
+            $row('shopglut-cart-savings', $settings['savings_label_text'], wc_price($saved));
+        }
 
-            <?php
-            // Display discount amount
-            if ($show_discount_amount && $discount_total > 0) :
-            ?>
-            <div class="shopglut-cart-discount">
-                <span class="shopglut-cart-discount-label"><?php echo esc_html__('Discount:', 'shopglut'); ?></span>
-                <span class="shopglut-cart-discount-amount">-<?php echo wp_kses_post(wc_price($discount_total)); ?></span>
-            </div>
-            <?php endif; ?>
+        if ($settings['show_shipping_calculator'] && !has_action('shopglut_side_cart_calculator')) {
+            echo '<div class="shopglut-shipping-calculator"><span>' . esc_html__('Shipping', 'shopglut') . '</span> <a href="' . esc_url(wc_get_cart_url()) . '">' . esc_html__('Calculate on the cart page', 'shopglut') . '</a></div>';
+        }
+        do_action('shopglut_side_cart_calculator');
 
-            <?php
-            // Display savings amount
-            if ($show_savings_amount && $savings_amount > 0) :
-            ?>
-            <div class="shopglut-cart-savings">
-                <span class="shopglut-cart-savings-label"><?php echo esc_html($savings_label_text); ?></span>
-                <span class="shopglut-cart-savings-amount"><?php echo wp_kses_post(wc_price($savings_amount)); ?></span>
-            </div>
-            <?php endif; ?>
-
-            <?php
-            // Display order summary if enabled
-            if ($show_order_summary) :
-            ?>
+        if ($settings['show_order_summary']) : ?>
             <div class="shopglut-order-summary">
                 <div class="shopglut-order-summary-header">
                     <span class="shopglut-order-summary-title"><?php echo esc_html__('Order Summary', 'shopglut'); ?></span>
@@ -1232,34 +1277,35 @@ class ShopGlut_Side_Cart {
                     <?php endforeach; ?>
                 </div>
             </div>
-            <?php endif; ?>
+        <?php endif;
 
-            <?php
-            // Coupon section
-            if ($enable_coupons) :
-                $coupon_class = 'shopglut-coupon-section';
-                if ($coupon_collapsible) {
-                    $coupon_class .= ' collapsible';
-                    if (!$coupon_default_expanded) {
-                        $coupon_class .= ' collapsed';
-                    }
+        if ($settings['enable_coupons'] && wc_coupons_enabled()) :
+            $coupon_class = 'shopglut-coupon-section';
+            if ($settings['coupon_collapsible']) {
+                $coupon_class .= $settings['coupon_default_expanded'] ? ' collapsible' : ' collapsible collapsed';
+            }
+            // Codes the owner chose to show; only ones that really exist.
+            $offered = array();
+            foreach (array_filter(array_map('trim', explode(',', (string) self::o('coupon-list', '')))) as $code) {
+                $code = wc_format_coupon_code($code);
+                if (!in_array($code, $cart->get_applied_coupons(), true) && wc_get_coupon_id_by_code($code)) {
+                    $coupon = new WC_Coupon($code);
+                    $offered[$code] = $coupon->get_description();
                 }
+            }
             ?>
             <div class="<?php echo esc_attr($coupon_class); ?>">
-                <?php if ($coupon_collapsible) : ?>
+                <?php if ($settings['coupon_collapsible']) : ?>
                     <div class="shopglut-coupon-toggle">
-                        <span class="shopglut-coupon-toggle-label">
-                            <?php echo esc_html__('Have a coupon?', 'shopglut'); ?>
-                        </span>
+                        <span class="shopglut-coupon-toggle-label"><?php echo esc_html__('Have a coupon?', 'shopglut'); ?></span>
                         <?php echo ShopGlut_Side_Cart::icon('chevron-down', 'shopglut-coupon-toggle-icon'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                     </div>
                 <?php endif; ?>
 
                 <div class="shopglut-coupon-content">
-                    <!-- Display applied coupons -->
-                    <?php if (!empty($applied_coupons)) : ?>
+                    <?php if ($cart->get_applied_coupons()) : ?>
                         <div class="shopglut-applied-coupons">
-                            <?php foreach ($applied_coupons as $coupon_code) : ?>
+                            <?php foreach ($cart->get_applied_coupons() as $coupon_code) : ?>
                                 <div class="shopglut-applied-coupon" data-coupon-code="<?php echo esc_attr($coupon_code); ?>">
                                     <span class="shopglut-coupon-code"><?php echo esc_html($coupon_code); ?></span>
                                     <button class="shopglut-remove-coupon" title="<?php echo esc_attr__('Remove coupon', 'shopglut'); ?>">
@@ -1270,55 +1316,56 @@ class ShopGlut_Side_Cart {
                         </div>
                     <?php endif; ?>
 
-                    <!-- Coupon form -->
                     <div class="shopglut-coupon-form">
-                        <input type="text"
-                               class="shopglut-coupon-input"
-                               placeholder="<?php echo esc_attr__('Enter coupon code', 'shopglut'); ?>"
-                               value="" />
-                        <button type="button" class="shopglut-apply-coupon-btn">
-                            <?php echo esc_html__('Apply', 'shopglut'); ?>
-                        </button>
+                        <input type="text" class="shopglut-coupon-input" placeholder="<?php echo esc_attr__('Enter coupon code', 'shopglut'); ?>" value="" />
+                        <button type="button" class="shopglut-apply-coupon-btn"><?php echo esc_html__('Apply', 'shopglut'); ?></button>
                     </div>
+                    <?php foreach ($offered as $code => $about) : ?>
+                        <button type="button" class="sg-sc-offer" data-code="<?php echo esc_attr($code); ?>"><strong><?php echo esc_html($code); ?></strong><?php echo $about ? ' <span>' . esc_html($about) . '</span>' : ''; ?></button>
+                    <?php endforeach; ?>
                     <div class="shopglut-coupon-message"></div>
                 </div>
             </div>
-            <?php endif; // End coupon section ?>
-
-            <div class="shopglut-cart-buttons">
-                <a href="<?php echo esc_url(wc_get_checkout_url()); ?>" class="shopglut-checkout-button shopglut-cart-button-primary">
-                    <?php echo esc_html__('Proceed to Checkout', 'shopglut'); ?>
-                </a>
-
-                <?php if ($show_continue_shopping) : ?>
-                    <?php if ($cart_footer_action === 'cart') : ?>
-                        <a href="<?php echo esc_url(wc_get_cart_url()); ?>" class="shopglut-cart-button-secondary shopglut-continue-shopping">
-                            <?php echo esc_html__('View Cart', 'shopglut'); ?>
-                        </a>
-                    <?php else : ?>
-                        <button class="shopglut-cart-button-secondary shopglut-continue-shopping">
-                            <?php echo esc_html__('Continue Shopping', 'shopglut'); ?>
-                        </button>
-                    <?php endif; ?>
-                <?php endif; ?>
-
-                <?php if ($show_empty_cart_button) : ?>
-                    <button class="shopglut-empty-cart-button">
-                        <?php echo esc_html__('Empty Cart', 'shopglut'); ?>
-                    </button>
-                <?php endif; ?>
-            </div>
-
-            <?php if ($show_cart_share) : ?>
-                <div class="shopglut-cart-share">
-                    <button type="button" class="shopglut-cart-share-button" onclick="openShareModal()">
-                        <?php echo ShopGlut_Side_Cart::icon('share-nodes'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-                        <span><?php echo esc_html__('Share Cart', 'shopglut'); ?></span>
-                    </button>
-                </div>
-            <?php endif; ?>
         <?php endif; ?>
 
+        <div class="shopglut-cart-buttons">
+            <a href="<?php echo esc_url(wc_get_checkout_url()); ?>" class="shopglut-checkout-button shopglut-cart-button-primary">
+                <?php echo esc_html(self::text('checkout-button-label', __('Proceed to Checkout', 'shopglut'))); ?>
+            </a>
+
+            <?php if (self::o('show-view-cart', 0)) : ?>
+                <a href="<?php echo esc_url(wc_get_cart_url()); ?>" class="shopglut-cart-button-secondary shopglut-view-cart-button">
+                    <?php echo esc_html(self::text('view-cart-label', __('View Cart', 'shopglut'))); ?>
+                </a>
+            <?php endif; ?>
+
+            <?php if ($settings['show_continue_shopping']) : ?>
+                <?php
+                $continue = self::text('continue-label', __('Continue Shopping', 'shopglut'));
+                $to = trim((string) self::o('continue-url', ''));
+                ?>
+                <?php if ('cart' === $settings['cart_footer_action'] && !self::o('show-view-cart', 0)) : ?>
+                    <a href="<?php echo esc_url(wc_get_cart_url()); ?>" class="shopglut-cart-button-secondary"><?php echo esc_html__('View Cart', 'shopglut'); ?></a>
+                <?php elseif ($to) : ?>
+                    <a href="<?php echo esc_url($to); ?>" class="shopglut-cart-button-secondary"><?php echo esc_html($continue); ?></a>
+                <?php else : ?>
+                    <button class="shopglut-cart-button-secondary shopglut-continue-shopping"><?php echo esc_html($continue); ?></button>
+                <?php endif; ?>
+            <?php endif; ?>
+
+            <?php if ($settings['show_empty_cart_button']) : ?>
+                <button class="shopglut-empty-cart-button"><?php echo esc_html__('Empty Cart', 'shopglut'); ?></button>
+            <?php endif; ?>
+        </div>
+
+        <?php if ($settings['enable_cart_share']) : ?>
+            <div class="shopglut-cart-share">
+                <button type="button" class="shopglut-cart-share-button">
+                    <?php echo ShopGlut_Side_Cart::icon('share-nodes'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+                    <span><?php echo esc_html__('Share Cart', 'shopglut'); ?></span>
+                </button>
+            </div>
+        <?php endif; ?>
         <?php
         return ob_get_clean();
     }
@@ -1361,51 +1408,26 @@ class ShopGlut_Side_Cart {
     }
 
     public function maybe_restore_shared_cart() {
-        if (!class_exists('WooCommerce')) {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the link is opened from an email.
+        if (!class_exists('WooCommerce') || !isset($_GET['shopglut_cart_share']) || !WC()->cart) {
             return;
         }
-
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Cart sharing link from email needs to work without nonce
-        if (!isset($_GET['shopglut_cart_share'])) {
-            return;
-        }
-
-        // Verify nonce if present (for admin initiated shares), but allow email shares without nonce
-        if (isset($_GET['_wpnonce'])) {
-            if (!wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['_wpnonce'])), 'shopglut_cart_share')) {
-                wc_add_notice(__('Security check failed.', 'shopglut'), 'error');
-                return;
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $token = preg_replace('/[^A-Za-z0-9]/', '', (string) wp_unslash($_GET['shopglut_cart_share']));
+        $lines = $token ? get_transient('shopglut_sc_share_' . $token) : false;
+        $added = 0;
+        // Added to what the visitor already has; nothing is removed.
+        foreach (is_array($lines) ? $lines : array() as $line) {
+            list($product_id, $quantity, $variation_id, $variation) = $line;
+            if (WC()->cart->add_to_cart($product_id, $quantity, $variation_id, $variation)) {
+                $added++;
             }
         }
-
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Cart sharing link from email needs to work without nonce
-        $share_id = sanitize_text_field(wp_unslash($_GET['shopglut_cart_share']));
-
-        // Cart sharing functionality removed
-        wc_add_notice(__('Cart sharing functionality has been disabled.', 'shopglut'), 'error');
-        return;
-
-        // Clear current cart
-        WC()->cart->empty_cart();
-
-        // Add items from shared cart
-        foreach ($cart_data as $item) {
-            $product_id = isset($item['product_id']) ? absint($item['product_id']) : 0;
-            $variation_id = isset($item['variation_id']) ? absint($item['variation_id']) : 0;
-            $quantity = isset($item['quantity']) ? absint($item['quantity']) : 1;
-
-            if ($product_id > 0) {
-                if ($variation_id > 0) {
-                    WC()->cart->add_to_cart($product_id, $quantity, $variation_id);
-                } else {
-                    WC()->cart->add_to_cart($product_id, $quantity);
-                }
-            }
+        if ($added) {
+            wc_add_notice(__('The shared items were added to your cart.', 'shopglut'), 'success');
+        } else {
+            wc_add_notice(__('This shared cart link has expired or its items are not available.', 'shopglut'), 'error');
         }
-
-        wc_add_notice(__('Cart has been restored from shared link!', 'shopglut'), 'success');
-
-        // Redirect to cart page
         wp_safe_redirect(wc_get_cart_url());
         exit;
     }
@@ -1619,8 +1641,8 @@ class ShopGlut_Side_Cart {
             }
             return $count;
         } else {
-            // Count unique items (default WooCommerce behavior)
-            return WC()->cart->get_cart_contents_count();
+            // Count different items.
+            return count($cart_items);
         }
     }
 

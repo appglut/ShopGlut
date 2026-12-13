@@ -1554,7 +1554,9 @@
 		}
 		var value = '';
 		if ( field ) {
-			var $f = $item.children( '.agf-repeater-body' ).children( '.agf-field[data-field-id="' + field + '"]' );
+			var parts = String( field ).split( '.' );
+			var $body = $item.children( '.agf-repeater-body' );
+			var $f = parts.length > 1 ? $body.find( '.agf-field[data-field-id="' + parts.pop() + '"]' ).first() : $body.children( '.agf-field[data-field-id="' + field + '"]' );
 			value = $f.find( ':input[name]' ).first().val() || '';
 		}
 		$title.text( value || $title.attr( 'data-fallback' ) || '' ).toggleClass( 'agf-is-fallback', ! value );

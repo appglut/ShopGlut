@@ -14,4 +14,4 @@ export const _logo = () => _pluginUrl + 'global-assets/images/header-logo.svg';
 export const moduleList = () => Object.values(_modules);
 
 /** Categories in display order. */
-export const CATEGORIES = ['builders', 'product', 'cart', 'engagement'];
+export const CATEGORIES = admin.categories && Object.keys(admin.categories).length ? Object.keys(admin.categories) : ['builders', 'product', 'cart', 'engagement'];

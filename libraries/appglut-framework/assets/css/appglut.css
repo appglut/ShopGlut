@@ -4421,3 +4421,9 @@ body.wp-customizer .agf-modal,
 body.wp-customizer .agf-toast-host {
 	z-index: 600000;
 }
+
+/* A repeater row whose "enabled" switch is off reads as off while folded. */
+.agf-repeater-item:has(input[type="checkbox"][name$="-enabled]"]:not(:checked)) > .agf-repeater-head .agf-repeater-title { opacity: .45; text-decoration: line-through; }
+
+/* Pictures of whole filter appearances need more room than a small layout icon. */
+.agf-image-select:has(img[src*="/images/appearances/"]) { --agf-img-w: 185px; align-items: start; }

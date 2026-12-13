@@ -42,7 +42,7 @@ class ShopGlut_DB {
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 				module varchar(64) NOT NULL,
 				name varchar(255) NOT NULL DEFAULT '',
-				template varchar(64) NOT NULL DEFAULT 'template1',
+				template varchar(128) NOT NULL DEFAULT 'template1',
 				status varchar(20) NOT NULL DEFAULT 'draft',
 				priority int(11) NOT NULL DEFAULT 10,
 				settings longtext NULL,

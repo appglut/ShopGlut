@@ -1,0 +1,31 @@
+<wpml-config>
+	<custom-term-fields>
+		<custom-term-field action="copy-once">shopglut_swatch_color</custom-term-field>
+		<custom-term-field action="copy-once">shopglut_swatch_image</custom-term-field>
+		<custom-term-field action="translate">shopglut_swatch_label</custom-term-field>
+		<custom-term-field action="translate">shopglut_swatch_tip</custom-term-field>
+		<custom-term-field action="translate">shopglut_swatch_description</custom-term-field>
+		<custom-term-field action="translate">shopglut_swatch_group</custom-term-field>
+		<custom-term-field action="copy-once">shopglut_swatch_colors</custom-term-field>
+		<custom-term-field action="copy-once">shopglut_swatch_tip_image</custom-term-field>
+		<custom-term-field action="copy-once">shopglut_swatch_fee</custom-term-field>
+	</custom-term-fields>
+	<custom-types>
+		<custom-type translate="1">sg_product_faq</custom-type>
+	</custom-types>
+	<taxonomies>
+		<taxonomy translate="1">sg_faq_cat</taxonomy>
+	</taxonomies>
+<custom-fields>
+<custom-field action="copy-once">_sg_faq_ids</custom-field>
+<custom-field action="translate">_sg_own_faqs</custom-field>
+<custom-field action="copy">_sg_videos</custom-field>
+<custom-field action="copy">_sg_video_url</custom-field>
+<custom-field action="copy">_sg_featured_video</custom-field>
+<custom-field action="copy">_sg_variation_gallery</custom-field>
+</custom-fields>
+<admin-texts>
+<key name="shopglut_mod_product_qa"><key name="tab_title" /><key name="badge" /><key name="verified_label" /><key name="awaiting_text" /><key name="more_text" /><key name="consent_text" /><key name="mail_subject" /><key name="mail_body" /></key>
+<key name="shopglut_mod_photo_reviews"><key name="reminder_subject" /><key name="reminder_text" /><key name="consent_text" /><key name="criteria" /><key name="questions" /><key name="pro_sms_text" /><key name="pro_thanks" /><key name="pro_badge_text" /></key>
+</admin-texts>
+</wpml-config>

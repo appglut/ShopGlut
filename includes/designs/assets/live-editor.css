@@ -1,0 +1,100 @@
+/* ShopGlut product design editor: split view. --sg-live-top is the ShopGlut header and the layout bar. */
+.sg-panel-page.is-layout .sg-panel-wrap { max-width: none; margin: 0; padding: 0; }
+.sg-live { --sg-live-top: 57px; display: flex; align-items: flex-start; }
+.sg-live-settings { flex: 0 0 400px; width: 400px; min-width: 0; height: calc(100vh - var(--sg-live-top)); position: sticky; top: 0; overflow: auto; overscroll-behavior: contain; background: #fff; border-right: 1px solid #e3e6ee; }
+.sg-live.is-wide .sg-live-settings { display: none; }
+.sg-live-preview { flex: 1 1 auto; min-width: 0; height: calc(100vh - var(--sg-live-top)); position: sticky; top: 0; display: flex; flex-direction: column; background: #e9ebf1; }
+
+.sg-live-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: #fff; border-bottom: 1px solid #e3e6ee; }
+.sg-live-btn { min-height: 32px; padding: 4px 12px; border: 1px solid #d5d9e2; border-radius: 6px; background: #fff; color: #1a1a2e; font-size: 13px; cursor: pointer; }
+.sg-live-btn:hover, .sg-live-btn:focus-visible { border-color: #e94560; color: #e94560; }
+.sg-live-toggle { font-weight: 600; }
+.sg-live-sizes { display: inline-flex; }
+.sg-live-sizes .sg-live-btn { border-radius: 0; margin-left: -1px; }
+.sg-live-sizes .sg-live-btn:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.sg-live-sizes .sg-live-btn:last-child { border-radius: 0 6px 6px 0; }
+.sg-live-sizes .sg-live-btn.on { background: #1a1a2e; border-color: #1a1a2e; color: #fff; }
+.sg-live-bar select.sg-live-product { max-width: 230px; min-height: 32px; font-size: 13px; }
+.sg-live-status { margin-left: auto; color: #5d6475; font-size: 12px; }
+.sg-live-save { display: none; background: #e94560; border-color: #e94560; color: #fff; }
+.sg-live-save:hover, .sg-live-save:focus-visible { color: #fff; filter: brightness(1.08); }
+.sg-live.is-wide .sg-live-save { display: inline-block; }
+
+.sg-live-stage { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; justify-content: center; align-items: flex-start; padding: 12px; }
+.sg-live-screen { position: relative; overflow: hidden; background: #fff; box-shadow: 0 4px 24px rgba(20, 24, 40, .14); }
+.sg-live-screen iframe { border: 0; display: block; transform-origin: 0 0; background: #fff; }
+.sg-live-screen.is-loading::after { content: ""; position: absolute; top: 12px; right: 12px; width: 22px; height: 22px; border: 3px solid #d5d9e2; border-top-color: #e94560; border-radius: 50%; animation: sg-live-spin .8s linear infinite; }
+.sg-live-empty { margin: 40px auto; color: #5d6475; }
+@keyframes sg-live-spin { to { transform: rotate(360deg); } }
+
+/* the options panel in a narrow column */
+.sg-live-settings .agf-wrap { margin: 0; }
+.sg-live-settings .agf-app { --agf-admin-bar: 0px; border: 0; border-radius: 0; box-shadow: none; }
+.sg-live-settings .agf-header, .sg-live-settings .agf-header.agf-scrolled { position: sticky; top: 0; z-index: 20; flex-wrap: wrap; gap: 8px; }
+.sg-live-settings .agf-body { display: block; }
+.sg-live-settings .agf-app .agf-nav { position: static; display: block; width: auto; transform: none; box-shadow: none; border: 0; padding: 0; z-index: auto; }
+.sg-live-settings .agf-nav-inner { position: static; max-height: none; overflow: visible; padding: 0; }
+.sg-live-settings .agf-nav-toggle { display: none !important; }
+.sg-live-settings .agf-main { padding: 0; min-height: 0; }
+.sg-live-settings .agf-main > .agf-panel { display: none; }
+
+/* the accordion */
+.sg-live-settings .agf-app .agf-nav-item { margin: 0; }
+.sg-live-settings .agf-app .agf-nav-link { padding: 11px 14px; border-radius: 0; border-bottom: 1px solid #eceef4; }
+.sg-live-settings .agf-app .agf-nav-link::after { content: ""; width: 7px; height: 7px; margin-inline-start: auto; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); opacity: .55; background: none; border-radius: 0; flex: 0 0 auto; }
+.sg-live-settings .agf-app .agf-nav-link[aria-expanded="true"]::after { transform: rotate(-135deg); }
+.sg-live-settings .agf-nav-arrow { display: none; }
+.sg-live-settings .agf-app .agf-nav-sub { margin: 0; padding: 0; }
+.sg-live-settings .agf-app .agf-nav-sub::before { display: none; }
+.sg-live-settings .agf-app .agf-nav-sub .agf-nav-link { padding: 10px 14px 10px 30px; }
+.sg-live-settings .agf-app .agf-nav-sub .agf-icon { display: inline-block; }
+.sg-live-settings .agf-has-children > .agf-nav-link { background: #f1f2f7; font-weight: 700; text-transform: uppercase; font-size: 12px; letter-spacing: .05em; }
+.sg-live-settings .agf-searching .agf-nav-sub { display: block; }
+.sg-live-settings .agf-nav .agf-panel { padding: 10px; background: #f5f6fa; border-bottom: 1px solid #e3e6ee; cursor: auto; }
+.sg-live-settings .agf-nav .agf-panel-head { display: none; }
+.sg-live-settings .agf-nav .agf-panel-body { margin: 0; }
+.sg-live-settings .agf-nav .agf-field-fieldset > .agf-field-body > .agf-fieldset { padding: 0; }
+
+.sg-live-settings .agf-field.agf-layout-inline { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.sg-live-settings .agf-layout-inline .agf-field-body, .sg-live-settings .agf-field-select select, .sg-live-settings .agf-field-text input, .sg-live-settings .agf-field-textarea textarea { width: 100%; max-width: 100%; }
+.sg-live-settings select { max-width: 100%; }
+
+@media (max-width: 1100px) {
+	.sg-live-settings { flex-basis: 340px; width: 340px; }
+}
+@media (max-width: 860px) {
+	.sg-live { flex-direction: column; align-items: stretch; }
+	.sg-live-settings, .sg-live-preview { position: static; width: 100%; flex-basis: auto; }
+	.sg-live-settings { height: 70vh; border-right: 0; }
+	.sg-live-preview { height: 80vh; }
+}
+
+/* a compact panel header: search and Save in one row (the layout name is in the bar above) */
+.sg-live-settings .agf-header { padding: 8px 12px; min-height: 0; }
+.sg-live-settings .agf-brand { display: none; }
+.sg-live-settings .agf-search { flex: 1 1 200px; margin: 0; }
+.sg-live-settings .agf-header-actions { margin-left: auto; }
+
+/* one header row: the layout bar. The ShopGlut main menu is not needed while designing. */
+.sg-panel-page.is-layout #shopglut-root .sg-header, .sg-panel-page.is-layout #shopglut-root .sg-skel-header { display: none; }
+.sg-panel-page.is-layout #shopglut-root .sg-layout-bar { top: 0; flex-wrap: nowrap; gap: 10px; padding: 10px 14px; }
+.sg-panel-page.is-layout #shopglut-root .sg-layout-name { flex: 0 1 280px; min-width: 110px; }
+.sg-panel-page.is-layout #shopglut-root .sg-layout-bar .ant-tag { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; }
+.sg-panel-page.is-layout #shopglut-root .sg-layout-bar-right { flex: 0 0 auto; gap: 10px; }
+@media (max-width: 1100px) {
+	.sg-panel-page.is-layout #shopglut-root .sg-layout-bar .ant-tag { display: none; }
+}
+@media (max-width: 860px) {
+	.sg-panel-page.is-layout #shopglut-root .sg-layout-bar { flex-wrap: wrap; }
+}
+
+/* search and Save on one line, solid so the list does not show through; slimmer boxes inside a section */
+.sg-live-settings .agf-header, .sg-live-settings .agf-header.agf-scrolled { flex-wrap: nowrap; background: #fff; backdrop-filter: none; border-bottom: 1px solid #e3e6ee; }
+.sg-live-settings .agf-search { flex: 1 1 0; width: auto; min-width: 0; max-width: none; order: 0; }
+.sg-live-settings .agf-search .agf-kbd { display: none; }
+.sg-live-settings .agf-header-actions { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; }
+.sg-live-settings .agf-save { white-space: nowrap; padding-inline: 12px; }
+.sg-live-settings .agf-status .agf-status-text { display: none; }
+.sg-live-settings .agf-status[data-state="clean"] { display: none; }
+.sg-live-settings .agf-nav .agf-panel { padding: 0; }
+.sg-live-settings .agf-nav .agf-panel > .agf-panel-body { padding: 8px; border: 0; border-radius: 0; box-shadow: none; background: transparent; }

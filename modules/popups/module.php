@@ -38,7 +38,8 @@ class ShopGlut_Module_Popups extends ShopGlut_Module {
 			'layouts_label' => __( 'Popups', 'shopglut' ),
 			'features'      => array(
 				__( 'Unlimited modal popups, announcement bars, slide-ins and subscribe popups', 'shopglut' ),
-				__( 'Open on page load, after a delay, on scroll or on click', 'shopglut' ),
+				__( 'Open on page load, after a delay, on scroll, on click or when an element is reached', 'shopglut' ),
+			__( 'Video, coupon and two buttons; show a popup inside a page with a shortcode', 'shopglut' ),
 				__( 'Show again: every visit, once per session or every X days', 'shopglut' ),
 				__( 'Subscribe form with consent, subscribers list and CSV export', 'shopglut' ),
 				__( 'Display rules by page, product, category, device and login state', 'shopglut' ),
@@ -177,6 +178,12 @@ class ShopGlut_Module_Popups extends ShopGlut_Module {
 				'chosen'   => true,
 			),
 			array(
+				'id'    => 'url_contains',
+				'type'  => 'textarea',
+				'title' => __( 'Only when the address contains', 'shopglut' ),
+				'desc'  => __( 'One piece of text per line, for example /sale/ or utm_source=news. Any one is enough. Empty: every address.', 'shopglut' ),
+			),
+			array(
 				'id'      => 'users',
 				'type'    => 'button_set',
 				'title'   => __( 'Visitors', 'shopglut' ),
@@ -227,6 +234,11 @@ class ShopGlut_Module_Popups extends ShopGlut_Module {
 			return false;
 		}
 
+		$parts = array_filter( array_map( 'trim', preg_split( '/\R/', (string) ( $rules['url_contains'] ?? '' ) ) ) );
+		if ( $parts && ! array_filter( $parts, static function ( $part ) use ( $context ) { return false !== stripos( (string) ( $context['url'] ?? '' ), $part ); } ) ) {
+			return false;
+		}
+
 		if ( in_array( 'all', $pages, true ) ) {
 			return true;
 		}
@@ -270,6 +282,13 @@ class ShopGlut_Module_Popups extends ShopGlut_Module {
 						'min'     => 1,
 						'max'     => 5,
 						'default' => 1,
+					),
+					array(
+						'id'      => 'statistics',
+						'type'    => 'switcher',
+						'title'   => __( 'Count views and actions', 'shopglut' ),
+						'desc'    => __( 'See them under Tools > Popup statistics. Only totals are kept.', 'shopglut' ),
+						'default' => true,
 					),
 					array(
 						'id'      => 'hide_for_admins',

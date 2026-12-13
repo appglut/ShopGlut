@@ -52,22 +52,7 @@ ShopGlut_Schema::createMetabox(
 $all_fields1 = array(
 
 
-     // ==================== WOOCOMMERCE INTEGRATION ====================
-    array(
-        'id' => 'product-swatches-settings',
-        'type' => 'fieldset',
-        'title' => __('WooCommerce Integration', 'shopglut'),
-        'fields' => array(
-            array(
-                'id' => 'enable_variation_overwrite',
-                'type' => 'switcher',
-                'title' => __('Overwrite WooCommerce Variations', 'shopglut'),
-                'default' => true,
-            ),
-        ),
-    ),
-
-    // ==================== ATTRIBUTE TERMS CUSTOMIZATION ====================
+     // ==================== ATTRIBUTE TERMS CUSTOMIZATION ====================
     array(
         'id' => 'per_term_styling',
         'type' => 'term_styling',

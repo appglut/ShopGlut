@@ -1,0 +1,208 @@
+[
+ {
+  "id": "d-free-order-tracking-woo-default",
+  "kind": "order-tracking",
+  "tier": "free",
+  "title": "WooCommerce Default (ShopGlut)",
+  "default": true,
+  "theme": {
+   "id": "woo-default",
+   "name": "ShopGlut"
+  },
+  "preview": "",
+  "style": {
+   "accent": "#7f54b3",
+   "hf": "",
+   "bf": "",
+   "fonts": ""
+  },
+  "recipe": {
+   "title": "none",
+   "form": "outline",
+   "strip": "line",
+   "steps": "line",
+   "layout": "centred",
+   "main": [
+    "parcels",
+    "items",
+    "address",
+    "updates",
+    "help",
+    "actions"
+   ]
+  },
+  "slots": []
+ },
+ {
+  "id": "d-free-order-tracking-card-and-line",
+  "kind": "order-tracking",
+  "tier": "free",
+  "title": "Card form with step line",
+  "theme": {
+   "id": "store-eight",
+   "name": "Smokehouse"
+  },
+  "preview": "",
+  "style": {
+   "accent": "#e8391d",
+   "hf": "Outfit",
+   "bf": "Nunito",
+   "fonts": "https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap"
+  },
+  "recipe": {
+   "title": "centre",
+   "form": "card",
+   "strip": "boxed",
+   "steps": "line",
+   "layout": "two",
+   "main": [
+    "parcels",
+    "items",
+    "actions"
+   ],
+   "aside": [
+    "address",
+    "updates",
+    "help"
+   ]
+  },
+  "slots": []
+ },
+ {
+  "id": "d-free-order-tracking-search-bar",
+  "kind": "order-tracking",
+  "tier": "free",
+  "title": "Search bar and step bar",
+  "theme": {
+   "id": "store-eighty",
+   "name": "Gloss"
+  },
+  "preview": "",
+  "style": {
+   "accent": "#0d94d2",
+   "hf": "Sora",
+   "bf": "Inter",
+   "fonts": "https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap"
+  },
+  "recipe": {
+   "title": "soft",
+   "form": "bar",
+   "strip": "line",
+   "steps": "bar",
+   "layout": "centred",
+   "main": [
+    "parcels",
+    "items",
+    "updates",
+    "address",
+    "help",
+    "actions"
+   ]
+  },
+  "slots": []
+ },
+ {
+  "id": "d-free-order-tracking-step-cards",
+  "kind": "order-tracking",
+  "tier": "free",
+  "title": "Step cards with side details",
+  "theme": {
+   "id": "store-eleven",
+   "name": "Stride"
+  },
+  "preview": "",
+  "style": {
+   "accent": "#82a020",
+   "hf": "Space Grotesk",
+   "bf": "Inter",
+   "fonts": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
+  },
+  "recipe": {
+   "title": "band",
+   "form": "outline",
+   "strip": "boxed",
+   "steps": "cards",
+   "layout": "two-rev",
+   "main": [
+    "parcels",
+    "items",
+    "actions"
+   ],
+   "aside": [
+    "updates",
+    "address",
+    "help"
+   ]
+  },
+  "slots": []
+ },
+ {
+  "id": "d-free-order-tracking-vertical-timeline",
+  "kind": "order-tracking",
+  "tier": "free",
+  "title": "Vertical timeline",
+  "theme": {
+   "id": "store-ninetysix",
+   "name": "Aria"
+  },
+  "preview": "",
+  "style": {
+   "accent": "#4f46e5",
+   "hf": "Sora",
+   "bf": "Inter",
+   "fonts": "https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap"
+  },
+  "recipe": {
+   "title": "split",
+   "form": "card",
+   "strip": "",
+   "steps": "vertical",
+   "layout": "centred",
+   "main": [
+    "status",
+    "parcels",
+    "items",
+    "updates",
+    "address",
+    "help",
+    "actions"
+   ]
+  },
+  "slots": []
+ },
+ {
+  "id": "d-free-order-tracking-updates-first",
+  "kind": "order-tracking",
+  "tier": "free",
+  "title": "Updates beside the parcel",
+  "theme": {
+   "id": "store-sixtyone",
+   "name": "Greenhouse"
+  },
+  "preview": "",
+  "style": {
+   "accent": "#2f9e5b",
+   "hf": "Fredoka",
+   "bf": "Nunito",
+   "fonts": "https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700;800&family=Nunito:wght@400;500;600;700;800&display=swap"
+  },
+  "recipe": {
+   "title": "crumbs",
+   "form": "left",
+   "strip": "line",
+   "steps": "cards",
+   "layout": "two",
+   "main": [
+    "parcels",
+    "updates",
+    "actions"
+   ],
+   "aside": [
+    "items",
+    "address",
+    "help"
+   ]
+  },
+  "slots": []
+ }
+]

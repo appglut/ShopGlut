@@ -1,0 +1,695 @@
+<?php
+/**
+ * Page designs: ready-made layouts for the WooCommerce pages, shown with the store's real data.
+ *
+ * A design is data (designs/designs.json, written by woo-templates/_build/export_designs.py): a layout
+ * recipe, the colours and fonts of one Woo theme, and the module slots the layout has. Each design is a
+ * template of the builder module of its page type. ShopGlut Pro adds its designs with the
+ * shopglut_designs filter.
+ *
+ * @package ShopGlut
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * ShopGlut_Designs class.
+ */
+class ShopGlut_Designs {
+
+	/**
+	 * Designs of this request.
+	 *
+	 * @var array|null
+	 */
+	private static $all = null;
+
+	/**
+	 * Builder templates of this request, by page type.
+	 *
+	 * @var array
+	 */
+	private static $templates = array();
+
+	/**
+	 * Page type => builder module.
+	 *
+	 * @return array
+	 */
+	public static function builders() {
+		return array(
+			'product'        => 'product-page',
+			'shop'           => 'shop-archive',
+			'cart'           => 'cart-page',
+			'checkout'       => 'checkout-page',
+			'my-account'     => 'account-page',
+			'order-complete' => 'order-complete',
+			'order-tracking' => 'order-tracking',
+		);
+	}
+
+	/**
+	 * Hooks.
+	 *
+	 * @return void
+	 */
+	public static function init() {
+		add_filter( 'shopglut_module_templates', array( __CLASS__, 'templates' ), 5, 2 );
+		add_filter( 'shopglut_layout_sections', array( __CLASS__, 'layout_sections' ), 5, 3 );
+	}
+
+	/**
+	 * All designs, by ID.
+	 *
+	 * @return array
+	 */
+	public static function all() {
+		if ( null === self::$all ) {
+			// ShopGlut's own WooCommerce default pages come first in every builder.
+			$designs = array_merge(
+				self::read( SHOPGLUT_PATH . 'designs/woo-default.json' ),
+				self::read( SHOPGLUT_PATH . 'designs/designs.json' ),
+				// The tracking page designs are hand written, so the exporter's list stays its own.
+				self::read( SHOPGLUT_PATH . 'designs/order-tracking.json' ),
+				// Every Woo page version of the free Woo Themes.
+				self::theme_list( SHOPGLUT_PATH . 'designs/theme-designs.json' )
+			);
+			/**
+			 * Page designs. ShopGlut Pro adds its own.
+			 *
+			 * @param array $designs Designs.
+			 */
+			$designs   = (array) apply_filters( 'shopglut_designs', $designs );
+			self::$all = array();
+			foreach ( $designs as $design ) {
+				if ( ! empty( $design['id'] ) && isset( self::builders()[ $design['kind'] ?? '' ] ) ) {
+					self::$all[ $design['id'] ] = $design;
+				}
+			}
+		}
+		return self::$all;
+	}
+
+	/**
+	 * Read the list again (a Woo Theme with its own designs was just installed).
+	 *
+	 * @return void
+	 */
+	public static function reset() {
+		self::$all       = null;
+		self::$templates = array();
+	}
+
+	/**
+	 * The designs of a Woo Theme page list (written by woo-templates/_build/export_theme_designs.py). Themes and
+	 * layouts are stored once; each design is a layout in the colours and fonts of one theme.
+	 *
+	 * @param string $file Path.
+	 * @param string $tier free | pro.
+	 * @return array Designs. Entries of the free plugin's Pro list have no recipe, only what a locked card shows.
+	 */
+	public static function theme_list( $file, $tier = 'free' ) {
+		$data = self::read( $file );
+		$out  = array();
+		foreach ( (array) ( $data['designs'] ?? array() ) as $row ) {
+			$theme  = $data['themes'][ $row[0] ] ?? null;
+			$layout = $data['layouts'][ $row[1] ] ?? null;
+			if ( ! $theme || ! $layout ) {
+				continue;
+			}
+			$out[] = array(
+				// The same ID as in an installed theme package.
+				'id'      => 't-' . $row[0] . '-' . $row[1],
+				'kind'    => $layout['kind'],
+				'tier'    => $tier,
+				'title'   => $theme['name'] . ': ' . $layout['title'],
+				'theme'   => array(
+					'id'   => $row[0],
+					'name' => $theme['name'],
+				),
+				'preview' => (string) ( $row[2] ?? '' ),
+				'style'   => (array) ( $theme['style'] ?? array() ),
+				'recipe'  => (array) ( $layout['recipe'] ?? array() ),
+				'slots'   => (array) ( $layout['slots'] ?? array() ),
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * A design list file.
+	 *
+	 * @param string $file Path.
+	 * @return array
+	 */
+	public static function read( $file ) {
+		$data = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions -- local file.
+		return is_array( $data ) ? $data : array();
+	}
+
+	/**
+	 * One design.
+	 *
+	 * @param string $id Design ID.
+	 * @return array|null
+	 */
+	public static function get( $id ) {
+		$all = self::all();
+		return isset( $all[ $id ] ) ? $all[ $id ] : null;
+	}
+
+	/**
+	 * Whether a layout template is a page design.
+	 *
+	 * @param string $template Template ID.
+	 * @return bool
+	 */
+	public static function is_design( $template ) {
+		// "d-" for ShopGlut's designs, "t-" for the pages of the Woo Themes.
+		return 1 === preg_match( '/^[dt]-/', (string) $template );
+	}
+
+	/**
+	 * How many designs each builder lists (Free and Pro), by page type. Shown on the dashboard.
+	 *
+	 * @return array
+	 */
+	public static function counts() {
+		$counts = array();
+		foreach ( self::builders() as $kind => $id ) {
+			$module          = ShopGlut_Modules::instance()->get( $id );
+			$counts[ $kind ] = $module ? count( self::templates( array(), $module ) ) : 0;
+		}
+		return $counts;
+	}
+
+	/**
+	 * The designs as templates of their builder module.
+	 *
+	 * @param array           $templates Templates.
+	 * @param ShopGlut_Module $module    Module.
+	 * @return array
+	 */
+	public static function templates( $templates, $module ) {
+		$kind = array_search( $module->id(), self::builders(), true );
+		if ( ! $kind ) {
+			return $templates;
+		}
+		if ( isset( self::$templates[ $kind ] ) ) {
+			return self::$templates[ $kind ] + $templates;
+		}
+		$list = self::all();
+		// Without ShopGlut Pro its designs are listed (locked) from their names and pictures only.
+		$teasers = array_merge( self::read( SHOPGLUT_PATH . 'designs/pro-list.json' ), self::read( SHOPGLUT_PATH . 'designs/order-tracking-pro-list.json' ), self::theme_list( SHOPGLUT_PATH . 'designs/theme-pro-list.json', 'pro' ) );
+		foreach ( $teasers as $teaser ) {
+			if ( ! isset( $list[ $teaser['id'] ] ) ) {
+				$list[ $teaser['id'] ] = $teaser;
+			}
+		}
+		$out = array();
+		foreach ( $list as $id => $design ) {
+			if ( $design['kind'] !== $kind ) {
+				continue;
+			}
+			$theme_page = 0 === strpos( $id, 't-' );
+			$image      = 'designs/images/' . $id . '.jpg';
+			$image      = ! $theme_page && is_readable( SHOPGLUT_PATH . $image ) ? SHOPGLUT_URL . $image : (string) ( $design['image'] ?? '' );
+			$out[ $id ] = array(
+				'title'       => $design['title'],
+				'image'       => $image,
+				'theme'       => empty( $design['default'] ) ? (string) $design['theme']['name'] : '',
+				// The preview page, shown in full from the card (and drawn small on it when there is no picture).
+				'preview'     => empty( $design['preview'] ) ? '' : ShopGlut_Library::base() . $design['preview'],
+				'pro'         => 'pro' === $design['tier'],
+				'description' => ! empty( $design['default'] )
+					? __( 'Looks like WooCommerce’s own page, uses your site’s fonts and works with every module', 'shopglut' )
+					/* translators: %s: theme name */
+					: sprintf( __( 'From the %s theme', 'shopglut' ), $design['theme']['name'] ),
+			);
+		}
+		self::$templates[ $kind ] = $out;
+		return $out + $templates;
+	}
+
+	/**
+	 * The active design layout of a page type.
+	 *
+	 * @param string $kind    Page type.
+	 * @param array  $context Display rule context.
+	 * @return array|null array( layout, design ).
+	 */
+	public static function active( $kind, $context = array() ) {
+		$layout = self::preview_layout( $kind );
+		$layout = $layout ? $layout : shopglut_get_active_layout( self::builders()[ $kind ], $context );
+		if ( ! $layout || ! self::is_design( $layout['template'] ) ) {
+			return null;
+		}
+		$design = self::get( $layout['template'] );
+		return $design ? array( $layout, $design ) : null;
+	}
+
+	/* ---------------------------------------------------------------------
+	 * Using a design: preview a saved draft, apply it to the store
+	 * ------------------------------------------------------------------- */
+
+	/**
+	 * The draft a shop manager asked to preview (?shopglut_preview=ID). Nobody else sees it.
+	 *
+	 * @param string $kind Page type.
+	 * @return array|null Layout.
+	 */
+	public static function preview_layout( $kind ) {
+		$original = self::original_layout( $kind );
+		if ( $original ) {
+			return $original;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only, and only for shop managers.
+		$id = isset( $_GET['shopglut_preview'] ) ? absint( $_GET['shopglut_preview'] ) : 0;
+		if ( ! $id || ! isset( self::builders()[ $kind ] ) || ! current_user_can( ShopGlut_Admin::cap( 'module:' . self::builders()[ $kind ] ) ) ) {
+			return null;
+		}
+		$layout = ShopGlut_Layouts::get( $id );
+		return ( $layout && self::builders()[ $kind ] === $layout['module'] && self::get( $layout['template'] ) ) ? ShopGlut_Design_Live::with_draft( $layout ) : null;
+	}
+
+	/**
+	 * Address that shows a layout's saved draft on a real page ('' when the store has no such page yet).
+	 *
+	 * @param array $layout Layout.
+	 * @return string
+	 */
+	public static function preview_url( $layout ) {
+		$design = self::is_design( $layout['template'] ) ? self::get( $layout['template'] ) : null;
+		$url    = $design ? self::sample_url( $design['kind'] ) : '';
+		return $url ? add_query_arg( 'shopglut_preview', (int) $layout['id'], $url ) : '';
+	}
+
+	/**
+	 * A real page of the store for a page type ('' when the store has none yet).
+	 *
+	 * @param string $kind Page type.
+	 * @return string
+	 */
+	private static function sample_url( $kind ) {
+		if ( ! function_exists( 'wc_get_page_permalink' ) ) {
+			return '';
+		}
+		switch ( $kind ) {
+			case 'product':
+				$products = wc_get_products(
+					array(
+						'limit'  => 1,
+						'status' => 'publish',
+						'type'   => array( 'variable', 'simple' ),
+					)
+				);
+				return $products ? $products[0]->get_permalink() : '';
+			case 'order-complete':
+				$orders = wc_get_orders(
+					array(
+						'limit' => 1,
+						'type'  => 'shop_order',
+					)
+				);
+				return $orders ? $orders[0]->get_checkout_order_received_url() : '';
+			case 'my-account':
+				return (string) wc_get_page_permalink( 'myaccount' );
+			case 'order-tracking':
+				$module = ShopGlut_Modules::instance()->get( 'order-tracking' );
+				return $module ? $module->page_url() : '';
+			default:
+				return (string) wc_get_page_permalink( $kind );
+		}
+	}
+
+	/**
+	 * A design as it comes, without anyone's changes (?shopglut_original=ID), for shop managers.
+	 *
+	 * @param string $kind Page type.
+	 * @return array|null A layout that is not saved.
+	 */
+	private static function original_layout( $kind ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only, and only for shop managers.
+		$id     = isset( $_GET['shopglut_original'] ) ? sanitize_key( wp_unslash( $_GET['shopglut_original'] ) ) : '';
+		$design = $id ? self::get( $id ) : null;
+		if ( ! $design || $design['kind'] !== $kind || ! current_user_can( ShopGlut_Admin::cap( 'module:' . self::builders()[ $kind ] ) ) ) {
+			return null;
+		}
+		return array(
+			'id'       => 0,
+			'module'   => self::builders()[ $kind ],
+			'template' => $design['id'],
+			'name'     => $design['title'],
+			'status'   => 'draft',
+			'priority' => 0,
+			'settings' => array(),
+		);
+	}
+
+	/**
+	 * The original look of a template, for the preview window: the theme page a design comes from, else the
+	 * design as it comes on a page of the store, else the template's picture.
+	 *
+	 * @param array $template Template (see ShopGlut_Module::get_templates()).
+	 * @return array|null array( type: page | image, url ).
+	 */
+	public static function original( $template ) {
+		// A design with a preview page shows it, also while it is locked.
+		if ( ! empty( $template['preview'] ) ) {
+			return array(
+				'type' => 'page',
+				'url'  => $template['preview'],
+			);
+		}
+		$design = empty( $template['locked'] ) && self::is_design( $template['id'] ?? '' ) ? self::get( $template['id'] ) : null;
+		if ( $design ) {
+			if ( ! empty( $design['preview'] ) ) {
+				return array(
+					'type' => 'page',
+					'url'  => ShopGlut_Library::base() . $design['preview'],
+				);
+			}
+			$url = self::sample_url( $design['kind'] );
+			if ( $url ) {
+				return array(
+					'type' => 'page',
+					'url'  => add_query_arg( 'shopglut_original', $design['id'], $url ),
+				);
+			}
+		}
+		return empty( $template['image'] ) ? null : array(
+			'type' => 'image',
+			'url'  => $template['image'],
+		);
+	}
+
+	/**
+	 * Whether a layout is meant for the whole page type, not for chosen products.
+	 *
+	 * @param array $layout Layout.
+	 * @return bool
+	 */
+	public static function is_general( $layout ) {
+		return 0 === ShopGlut_Layouts::specificity( $layout );
+	}
+
+	/**
+	 * The layout the store shows by default for a builder: the first active general one that can run.
+	 *
+	 * @param ShopGlut_Module $module Module.
+	 * @return array|null
+	 */
+	public static function live_layout( $module ) {
+		$templates = $module->get_templates();
+		foreach ( ShopGlut_Layouts::active( $module->id() ) as $layout ) {
+			if ( self::is_general( $layout ) && isset( $templates[ $layout['template'] ] ) && ! $templates[ $layout['template'] ]['locked'] ) {
+				return $layout;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * The newest layout made from each template of a builder, preferring the one the store shows.
+	 *
+	 * @param ShopGlut_Module $module  Module.
+	 * @param bool            $general Only layouts for the whole page type.
+	 * @return array template => layout ID.
+	 */
+	public static function layouts_by_template( $module, $general = false ) {
+		$result = ShopGlut_Layouts::query(
+			$module->id(),
+			array(
+				'per_page' => 200,
+				'orderby'  => 'id',
+				'order'    => 'desc',
+			)
+		);
+		$out    = array();
+		foreach ( $result['items'] as $row ) {
+			if ( ! isset( $out[ $row['template'] ] ) && ( ! $general || self::is_general( $row ) ) ) {
+				$out[ $row['template'] ] = (int) $row['id'];
+			}
+		}
+		// An active layout wins over a newer draft of the same template.
+		foreach ( array_reverse( ShopGlut_Layouts::active( $module->id() ) ) as $row ) {
+			if ( ! $general || self::is_general( $row ) ) {
+				$out[ $row['template'] ] = (int) $row['id'];
+			}
+		}
+		$live = self::live_layout( $module );
+		if ( $live ) {
+			$out[ $live['template'] ] = (int) $live['id'];
+		}
+		return $out;
+	}
+
+	/**
+	 * Make one layout the store's design for its page type: it is switched on and the other layouts for the
+	 * whole page type become drafts (kept, with their settings). Layouts for chosen products stay.
+	 *
+	 * @param ShopGlut_Module $module Module.
+	 * @param array           $layout Layout of the module.
+	 * @return int Number of layouts switched to draft.
+	 */
+	public static function apply( $module, $layout ) {
+		$off = 0;
+		foreach ( ShopGlut_Layouts::active( $module->id() ) as $other ) {
+			if ( (int) $other['id'] !== (int) $layout['id'] && self::is_general( $layout ) && self::is_general( $other ) ) {
+				ShopGlut_Layouts::update( $other['id'], array( 'status' => 'draft' ) );
+				++$off;
+			}
+		}
+		$data = array( 'status' => 'active' );
+		// An applied shop design covers every product list, unless the owner chose pages in its editor.
+		if ( 'shop-archive' === $module->id() && empty( $layout['settings']['display']['pages'] ) ) {
+			$settings                     = $layout['settings'];
+			$settings['display']['pages'] = array( 'shop', 'categories', 'tags', 'search' );
+			$data['settings']             = $settings;
+		}
+		ShopGlut_Layouts::update( $layout['id'], $data );
+		return $off;
+	}
+
+	/* ---------------------------------------------------------------------
+	 * Sections: what each page is made of, and how each part can be changed
+	 * ------------------------------------------------------------------- */
+
+	/**
+	 * Sections of a page type: key => array( label, CSS selector, extra fields ).
+	 *
+	 * @param string $kind Page type.
+	 * @return array
+	 */
+	public static function sections( $kind ) {
+		$title = array( __( 'Page title area', 'shopglut' ), '.ta, .crumbline, .pagehead' );
+		$map   = array(
+			'product'        => array(
+				'title_area'  => $title,
+				'gallery'     => array( __( 'Gallery', 'shopglut' ), '.gal' ),
+				'name'        => array( __( 'Product name and rating', 'shopglut' ), '.sgd-s-name', 'order' => 10 ),
+				'price'       => array( __( 'Price', 'shopglut' ), '.sgd-s-price', 'order' => 20 ),
+				'summary'     => array( __( 'Short description', 'shopglut' ), '.sgd-s-summary', 'order' => 30 ),
+				'urgency'     => array( __( 'Sales, stock and countdown', 'shopglut' ), '.sgd-s-urgency', 'order' => 40 ),
+				'buy'         => array( __( 'Options and add to cart', 'shopglut' ), '.sgd-s-buy', 'order' => 50 ),
+				'details'     => array( __( 'SKU, categories and tags', 'shopglut' ), '.sgd-s-details', 'order' => 60 ),
+				'assurance'   => array( __( 'Delivery and payment notes', 'shopglut' ), '.sgd-s-assurance', 'order' => 70, 'texts' => array( 'delivery_lines' => __( 'Delivery notes (one per line)', 'shopglut' ), 'payment_lines' => __( 'Payment methods to name (one per line)', 'shopglut' ), 'highlights' => __( 'Product highlights (one per line)', 'shopglut' ) ) ),
+				'share'       => array( __( 'Share links', 'shopglut' ), '.sgd-s-share', 'order' => 80 ),
+				'tabs'        => array( __( 'Tabs and details', 'shopglut' ), '.sgd-tabs' ),
+				'related'     => array( __( 'Related products', 'shopglut' ), '.sgd-related', 'heading' => __( 'You may also like', 'shopglut' ) ),
+				'recent'      => array( __( 'Recently viewed', 'shopglut' ), '.sgd-recent', 'heading' => __( 'Recently viewed', 'shopglut' ) ),
+				'perks'       => array( __( 'Store promises strip', 'shopglut' ), '.sgd-perks', 'texts' => array( 'perk_lines' => __( 'One per line: Title | short text', 'shopglut' ) ) ),
+				'sticky'      => array( __( 'Sticky buy bar', 'shopglut' ), '.stickybar' ),
+			),
+			'shop'           => array(
+				'title_area' => $title,
+				'promo'      => array( __( 'Promotion banner', 'shopglut' ), '.sgd-promo', 'texts' => array( 'promo_title' => __( 'Banner heading (empty hides the banner)', 'shopglut' ), 'promo_text' => __( 'Small text', 'shopglut' ), 'promo_link' => __( 'Link', 'shopglut' ) ) ),
+				'categories' => array( __( 'Category row', 'shopglut' ), '.catrow' ),
+				'filters'    => array( __( 'Filters', 'shopglut' ), '.sfilters, .catmenu, .topfilters, .drawer' ),
+				'toolbar'    => array( __( 'Toolbar', 'shopglut' ), '.toolbar, .applied' ),
+				'products'   => array( __( 'Products', 'shopglut' ), '.sgd-listing', 'columns' => true ),
+				'pager'      => array( __( 'Pagination', 'shopglut' ), '.sgd-pager' ),
+				'perks'      => array( __( 'Store promises strip', 'shopglut' ), '.sgd-perks', 'texts' => array( 'perk_lines' => __( 'One per line: Title | short text', 'shopglut' ) ) ),
+			),
+			'cart'           => array(
+				'title_area' => $title,
+				'steps'      => array( __( 'Steps', 'shopglut' ), '.sgd-steps' ),
+				'notices'    => array( __( 'Free shipping bar and notices', 'shopglut' ), '.sgd-before' ),
+				'items'      => array( __( 'Cart items', 'shopglut' ), '.woocommerce-cart-form' ),
+				'totals'     => array( __( 'Totals', 'shopglut' ), '.cart_totals' ),
+				'cross'      => array( __( 'Suggestions', 'shopglut' ), '.sgd-cross', 'heading' => __( 'You may be interested in', 'shopglut' ) ),
+				'perks'      => array( __( 'Store promises strip', 'shopglut' ), '.sgd-perks', 'texts' => array( 'perk_lines' => __( 'One per line: Title | short text', 'shopglut' ) ) ),
+			),
+			'checkout'       => array(
+				'title_area' => $title,
+				'steps'      => array( __( 'Steps', 'shopglut' ), '.sgd-steps' ),
+				'notices'    => array( __( 'Notices', 'shopglut' ), '.sgd-before' ),
+				'fields'     => array( __( 'Customer details', 'shopglut' ), '#customer_details' ),
+				'summary'    => array( __( 'Order summary', 'shopglut' ), '.woocommerce-checkout-review-order-table' ),
+				'payment'    => array( __( 'Payment', 'shopglut' ), '#payment' ),
+				'perks'      => array( __( 'Store promises strip', 'shopglut' ), '.sgd-perks', 'texts' => array( 'perk_lines' => __( 'One per line: Title | short text', 'shopglut' ) ) ),
+			),
+			'my-account'     => array(
+				'title_area' => $title,
+				'signin'     => array( __( 'Sign in and register', 'shopglut' ), '.sgd-auth', 'texts' => array( 'benefit_lines' => __( 'Account benefits, one per line: Title | short text', 'shopglut' ) ) ),
+				'menu'       => array( __( 'Account menu', 'shopglut' ), '.woocommerce-MyAccount-navigation' ),
+				'content'    => array( __( 'Content area', 'shopglut' ), '.woocommerce-MyAccount-content' ),
+				'dashboard'  => array( __( 'Dashboard blocks', 'shopglut' ), '.sgd-dash', 'texts' => array( 'reward_text' => __( 'Reward message (empty hides it)', 'shopglut' ) ) ),
+			),
+			'order-complete' => array(
+				'title_area' => $title,
+				'steps'      => array( __( 'Steps', 'shopglut' ), '.sgd-steps' ),
+				'hero'       => array( __( 'Thank-you message', 'shopglut' ), '.thanks', 'heading' => __( 'Thank you. Your order has been received.', 'shopglut' ) ),
+				'strip'      => array( __( 'Order facts strip', 'shopglut' ), '.ostrip' ),
+				'body'       => array( __( 'Order details', 'shopglut' ), '.sgd-complete', 'texts' => array( 'next_lines' => __( 'What happens next, one per line', 'shopglut' ), 'help_text' => __( 'Help message (empty hides it)', 'shopglut' ), 'reward_text' => __( 'Reward message (empty hides it)', 'shopglut' ) ) ),
+				'cross'      => array( __( 'Suggestions', 'shopglut' ), '.sgd-cross', 'heading' => __( 'You may also like', 'shopglut' ) ),
+				'perks'      => array( __( 'Store promises strip', 'shopglut' ), '.sgd-perks', 'texts' => array( 'perk_lines' => __( 'One per line: Title | short text', 'shopglut' ) ) ),
+			),
+			'order-tracking' => array(
+				'title_area' => $title,
+				'form'       => array( __( 'Lookup form', 'shopglut' ), '.sgd-find', 'heading' => __( 'Where is my order?', 'shopglut' ), 'texts' => array( 'intro_text' => __( 'Words above the form', 'shopglut' ) ) ),
+				'status'     => array( __( 'Order facts', 'shopglut' ), '.sgd-facts' ),
+				'steps'      => array( __( 'Progress steps', 'shopglut' ), '.sgd-progress' ),
+				'body'       => array( __( 'Order details', 'shopglut' ), '.sgd-tracked', 'texts' => array( 'help_text' => __( 'Help message (empty hides it)', 'shopglut' ) ) ),
+				'cross'      => array( __( 'Suggestions', 'shopglut' ), '.sgd-cross', 'heading' => __( 'You may also like', 'shopglut' ) ),
+				'perks'      => array( __( 'Store promises strip', 'shopglut' ), '.sgd-perks', 'texts' => array( 'perk_lines' => __( 'One per line: Title | short text', 'shopglut' ) ) ),
+			),
+		);
+		return isset( $map[ $kind ] ) ? $map[ $kind ] : array();
+	}
+
+	/**
+	 * Editor options of a design layout: colours and fonts of the page, then every section.
+	 *
+	 * @param array           $sections Sections so far.
+	 * @param array           $layout   Layout row.
+	 * @param ShopGlut_Module $module   Module.
+	 * @return array
+	 */
+	public static function layout_sections( $sections, $layout, $module ) {
+		$design = self::is_design( $layout['template'] ) ? self::get( $layout['template'] ) : null;
+		if ( ! $design ) {
+			return $sections;
+		}
+		$color = static function ( $id, $title ) {
+			return array(
+				'id'    => $id,
+				'type'  => 'color',
+				'title' => $title,
+			);
+		};
+		$number = static function ( $id, $title, $min, $max, $unit = 'px' ) {
+			return array(
+				'id'    => $id,
+				'type'  => 'spinner',
+				'title' => $title,
+				'min'   => $min,
+				'max'   => $max,
+				'unit'  => $unit,
+			);
+		};
+		$box = static function ( $id, $title, $icon, $fields ) {
+			return array(
+				'id'     => $id,
+				'title'  => $title,
+				'icon'   => $icon,
+				'fields' => array(
+					array(
+						'id'     => $id,
+						'type'   => 'fieldset',
+						'fields' => $fields,
+					),
+				),
+			);
+		};
+
+		$own = array(
+			$box(
+				'sgd_page',
+				__( 'Colours and fonts', 'shopglut' ),
+				'dashicons-art',
+				array(
+					array(
+						'type'    => 'notice',
+						'style'   => 'info',
+						'content' => esc_html(
+							! empty( $design['default'] )
+								? __( 'ShopGlut’s own WooCommerce default page. Leave a field empty to keep the design’s own value.', 'shopglut' )
+								/* translators: 1: design name 2: theme name */
+								: sprintf( __( '“%1$s” from the %2$s theme. Leave a field empty to keep the design’s own value.', 'shopglut' ), $design['title'], $design['theme']['name'] )
+						),
+					),
+					$color( 'accent', __( 'Accent colour', 'shopglut' ) ),
+					$color( 'paper', __( 'Page background', 'shopglut' ) ),
+					$color( 'ink', __( 'Text colour', 'shopglut' ) ),
+					$color( 'stone', __( 'Muted text colour', 'shopglut' ) ),
+					$color( 'soft', __( 'Panel background', 'shopglut' ) ),
+					$color( 'line', __( 'Border colour', 'shopglut' ) ),
+					$number( 'radius', __( 'Corner radius', 'shopglut' ), 0, 40 ),
+					$number( 'width', __( 'Content width', 'shopglut' ), 800, 1800 ),
+					$number( 'font_size', __( 'Base text size', 'shopglut' ), 12, 22 ),
+					array(
+						'id'      => 'fonts',
+						'type'    => 'button_set',
+						'title'   => __( 'Fonts', 'shopglut' ),
+						'options' => array(
+							'design' => __( 'Design fonts (Google Fonts)', 'shopglut' ),
+							'site'   => __( 'Site fonts', 'shopglut' ),
+						),
+						'default' => empty( $design['default'] ) ? 'design' : 'site',
+					),
+				)
+			),
+		);
+
+		foreach ( self::sections( $design['kind'] ) as $key => $info ) {
+			$fields = array(
+				array(
+					'id'      => 'show',
+					'type'    => 'switcher',
+					'title'   => __( 'Show this section', 'shopglut' ),
+					'default' => true,
+				),
+			);
+			if ( isset( $info['order'] ) ) {
+				$fields[] = array(
+					'id'      => 'order',
+					'type'    => 'spinner',
+					'title'   => __( 'Order in the product summary (lower comes first)', 'shopglut' ),
+					'min'     => 1,
+					'max'     => 200,
+					'default' => $info['order'],
+				);
+			}
+			if ( isset( $info['heading'] ) ) {
+				$fields[] = array(
+					'id'         => 'heading',
+					'type'       => 'text',
+					'title'      => __( 'Heading', 'shopglut' ),
+					'attributes' => array( 'placeholder' => $info['heading'] ),
+				);
+			}
+			if ( ! empty( $info['columns'] ) ) {
+				$fields[] = $number( 'columns', __( 'Products per row', 'shopglut' ), 1, 6, '' );
+				$fields[] = $number( 'per_page', __( 'Products per page', 'shopglut' ), 1, 96, '' );
+			}
+			foreach ( (array) ( $info['texts'] ?? array() ) as $id => $label ) {
+				$fields[] = array(
+					'id'    => $id,
+					'type'  => false !== strpos( $id, 'lines' ) || 'highlights' === $id ? 'textarea' : 'text',
+					'title' => $label,
+				);
+			}
+			$fields[] = $color( 'text', __( 'Text colour', 'shopglut' ) );
+			$fields[] = $color( 'bg', __( 'Background', 'shopglut' ) );
+			$fields[] = $color( 'accent', __( 'Accent colour', 'shopglut' ) );
+			$fields[] = $number( 'size', __( 'Text size', 'shopglut' ), 10, 60 );
+			$fields[] = $number( 'pad', __( 'Inner spacing', 'shopglut' ), 0, 80 );
+			$fields[] = $number( 'gap', __( 'Space above', 'shopglut' ), 0, 120 );
+			$fields[] = $number( 'radius', __( 'Corner radius', 'shopglut' ), 0, 40 );
+
+			$own[] = $box( 'sgd_' . $key, $info[0], 'dashicons-layout', $fields );
+		}
+		return array_merge( $own, $sections );
+	}
+}

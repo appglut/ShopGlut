@@ -1,32 +1,31 @@
 # Ajax Product Search: Feature Spec
 
-- **ID**: `ajax-search` · **Plugin**: ShopGlut · **Code**: `modules/ajax-search/module.php`
-- **Benchmarked against**: FiboSearch (100k), YITH Ajax Search (80k), Advanced Woo Search (100k)
+- **ID**: `ajax-search` · **Free**: `modules/ajax-search/` · **Pro**: `shopglut-pro/modules/ajax-search/`
+- Compared with: FiboSearch, Advanced Woo Search, Ivory Search, Ajax Search Lite, SearchWP Live (`docs/ajax-search-features.html`)
 
-## Built (7 Nov)
-- [x] Results while typing, keyboard friendly
-- [x] Product name, SKU and category matches
-- [x] `[shopglut_search]` and the theme search form
-
-## Free: full
-- [ ] Result rows: image, name, price, SKU, stock badge, highlight of the typed words
-- [ ] Search in: title, SKU, variation SKU, short description, content, tags, attributes, brands (each on / off)
-- [ ] Groups: products, categories, brands, pages / posts (option)
-- [ ] "See all results" goes to a search page that uses the same matching
-- [ ] Simple typo tolerance (one wrong letter) and plural / singular
-- [ ] Exclude out-of-stock, chosen products or categories
-- [ ] Mobile: full-screen search overlay
-- [ ] Block, shortcode, menu item, and replace the theme search form
-- [ ] Results cached per term for 10 minutes
+## Free
+- Search index (own table, kept in step on save); names, SKUs, descriptions, terms, attributes, ID, author, comments, custom fields
+- Products, posts, pages, other post types, categories, tags, brands
+- All / any word, whole words, plurals, spelling correction, synonyms, ignored words, weights, ordering, 10-minute cache
+- Image, price, SKU, short text, stock, sale / featured badge, rating, add to cart, details panel, suggestions, recent searches
+- Shortcode, block, widget, menu item, theme form; bar or icon; full screen on phones; category chooser; colours
+- Same matching and order on the results page; exclude IDs / categories / out of stock
+- Search report with CSV, Google Analytics events, WPML / Polylang language filter
 
 ## Pro
-- [ ] Search index table for big catalogs (10k+ products), rebuilt in the background
-- [ ] Synonyms ("tee" = "t-shirt"), Bangla ↔ English words
-- [ ] Search analytics: top terms, terms with no results
-- [ ] Add to cart from the results
-- [ ] Voice search button
-- [ ] AI search by meaning (phase P3)
+- GTIN, custom taxonomies, variations by themselves, media files, people, attribute pages
+- Term pictures, categories / tags / attributes per result, fallback picture, grid and compact layouts, load more, new tab
+- Price and taxonomy filters, result rules, saved forms, pinned products, messages, scheduled rebuild
+
+## Not built
+- Text inside PDF / DOC files
+- Google keyword suggestions (would send what shoppers type to Google)
+- BuddyPress / PeepSo, multivendor plugins, TranslatePress, page-builder widgets (use the shortcode)
+- Search form tabs, date filters, infinite scroll
+- Voice and AI search (never in the competitor list)
 
 ## Tests
-- [ ] 5,000 products: first results under 300 ms with the index
-- [ ] Theme search form replaced on Storefront and a block theme
+- [x] PHP checks on the local store (22 products); browser: dropdown, details panel, add to cart, load more, full screen (forced)
+- [ ] 5,000+ products speed
+- [ ] Real phone, block editor, widget screen, saving each settings section
+- [ ] WPML, Polylang, Google Analytics, block theme

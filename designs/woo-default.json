@@ -1,0 +1,212 @@
+[
+ {
+  "id": "d-free-product-woo-default",
+  "kind": "product",
+  "tier": "free",
+  "title": "WooCommerce Default (ShopGlut)",
+  "default": true,
+  "theme": {
+   "id": "woo-default",
+   "name": "ShopGlut"
+  },
+  "preview": "",
+  "style": {
+   "accent": "#7f54b3",
+   "hf": "",
+   "bf": "",
+   "fonts": ""
+  },
+  "recipe": {
+   "title": "crumbs",
+   "layout": "two",
+   "gallery": "bottom",
+   "tabs": "underline",
+   "card": "button",
+   "blocks": [
+    "meta"
+   ],
+   "end": [],
+   "below": [
+    "related"
+   ]
+  },
+  "slots": [
+   "wishlist",
+   "compare",
+   "badges",
+   "size_chart",
+   "urgency",
+   "video",
+   "brands",
+   "bought_together",
+   "swatches",
+   "tabs",
+   "qa",
+   "reviews",
+   "card_wishlist",
+   "card_quick_view",
+   "card_compare",
+   "card_badges"
+  ]
+ },
+ {
+  "id": "d-free-shop-woo-default",
+  "kind": "shop",
+  "tier": "free",
+  "title": "WooCommerce Default (ShopGlut)",
+  "default": true,
+  "theme": {
+   "id": "woo-default",
+   "name": "ShopGlut"
+  },
+  "preview": "",
+  "style": {
+   "accent": "#7f54b3",
+   "hf": "",
+   "bf": "",
+   "fonts": ""
+  },
+  "recipe": {
+   "title": "woo",
+   "grid": "grid",
+   "card": "button",
+   "cols": 4,
+   "toolbar": "plain",
+   "module_side": "left",
+   "sidestyle": "plain"
+  },
+  "slots": [
+   "card_wishlist",
+   "card_quick_view",
+   "card_compare",
+   "card_badges",
+   "filters",
+   "brand_header"
+  ]
+ },
+ {
+  "id": "d-free-cart-woo-default",
+  "kind": "cart",
+  "tier": "free",
+  "title": "WooCommerce Default (ShopGlut)",
+  "default": true,
+  "theme": {
+   "id": "woo-default",
+   "name": "ShopGlut"
+  },
+  "preview": "",
+  "style": {
+   "accent": "#7f54b3",
+   "hf": "",
+   "bf": "",
+   "fonts": ""
+  },
+  "recipe": {
+   "title": "none",
+   "layout": "stacked",
+   "items": "table",
+   "below": [
+    "cross"
+   ],
+   "card": "button"
+  },
+  "slots": [
+   "coupon",
+   "cross_sells",
+   "card_wishlist",
+   "card_quick_view",
+   "card_compare",
+   "card_badges"
+  ]
+ },
+ {
+  "id": "d-free-checkout-woo-default",
+  "kind": "checkout",
+  "tier": "free",
+  "title": "WooCommerce Default (ShopGlut)",
+  "default": true,
+  "theme": {
+   "id": "woo-default",
+   "name": "ShopGlut"
+  },
+  "preview": "",
+  "style": {
+   "accent": "#7f54b3",
+   "hf": "",
+   "bf": "",
+   "fonts": ""
+  },
+  "recipe": {
+   "title": "none",
+   "layout": "side",
+   "sections": [
+    "address",
+    "notes",
+    "payment"
+   ]
+  },
+  "slots": [
+   "checkout_fields",
+   "order_bump",
+   "coupon"
+  ]
+ },
+ {
+  "id": "d-free-my-account-woo-default",
+  "kind": "my-account",
+  "tier": "free",
+  "title": "WooCommerce Default (ShopGlut)",
+  "default": true,
+  "theme": {
+   "id": "woo-default",
+   "name": "ShopGlut"
+  },
+  "preview": "",
+  "style": {
+   "accent": "#7f54b3",
+   "hf": "",
+   "bf": "",
+   "fonts": ""
+  },
+  "recipe": {
+   "title": "none",
+   "layout": "side",
+   "auth": "two-flat",
+   "dash": []
+  },
+  "slots": [
+   "login"
+  ]
+ },
+ {
+  "id": "d-free-order-complete-woo-default",
+  "kind": "order-complete",
+  "tier": "free",
+  "title": "WooCommerce Default (ShopGlut)",
+  "default": true,
+  "theme": {
+   "id": "woo-default",
+   "name": "ShopGlut"
+  },
+  "preview": "",
+  "style": {
+   "accent": "#7f54b3",
+   "hf": "",
+   "bf": "",
+   "fonts": ""
+  },
+  "recipe": {
+   "title": "none",
+   "hero": "inline",
+   "strip": "line",
+   "layout": "centred",
+   "main": [
+    "details",
+    "addresses"
+   ]
+  },
+  "slots": [
+   "order_tracking"
+  ]
+ }
+]

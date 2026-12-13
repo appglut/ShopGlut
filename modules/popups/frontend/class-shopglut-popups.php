@@ -54,7 +54,11 @@ class ShopGlut_Popups {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ), 30 );
 		add_action( 'wp_footer', array( $this, 'render' ), 5 ); // Before the footer scripts (priority 20).
 		add_shortcode( 'shopglut_popup_button', array( $this, 'button_shortcode' ) );
+		add_shortcode( 'shopglut_popup', array( $this, 'inline_shortcode' ) );
 
+		add_action( 'wp_ajax_shopglut_popup_count', array( $this, 'ajax_count' ) );
+		add_action( 'wp_ajax_nopriv_shopglut_popup_count', array( $this, 'ajax_count' ) );
+		add_action( 'admin_menu', array( $this, 'stats_menu' ), 80 );
 		add_action( 'wp_ajax_shopglut_popup_subscribe', array( $this, 'ajax_subscribe' ) );
 		add_action( 'wp_ajax_nopriv_shopglut_popup_subscribe', array( $this, 'ajax_subscribe' ) );
 
@@ -133,6 +137,7 @@ class ShopGlut_Popups {
 			'page'      => '',
 			'page_id'   => (int) get_queried_object_id(),
 			'logged_in' => is_user_logged_in(),
+			'url'       => isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( urldecode( wp_unslash( $_SERVER['REQUEST_URI'] ) ) ) : '', // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- only compared.
 		);
 		if ( is_front_page() || is_home() ) {
 			$ctx['page'] = 'home';
@@ -171,6 +176,9 @@ class ShopGlut_Popups {
 			}
 			return;
 		}
+		if ( ShopGlut_Design_Modules::hidden( 'popups' ) ) {
+			return; // The product page design shows no popups.
+		}
 		if ( $this->opt( 'hide_for_admins', false ) && current_user_can( 'manage_options' ) ) {
 			return;
 		}
@@ -183,10 +191,87 @@ class ShopGlut_Popups {
 			if ( ! in_array( $layout['template'], self::FREE_TYPES, true ) && ! has_action( 'shopglut_popup_render_' . $layout['template'] ) ) {
 				continue; // A Pro type without its front end.
 			}
-			if ( $this->module->layout_matches( $layout, $ctx ) ) {
+			if ( ! self::scheduled_now( (array) self::section( $layout, 'trigger' ), current_time( 'Y-m-d' ) ) ) {
+				continue;
+			}
+			/**
+			 * Whether a popup that matches the page shows. Pro adds its targeting.
+			 *
+			 * @param bool  $show   Show.
+			 * @param array $layout Popup.
+			 */
+			if ( $this->module->layout_matches( $layout, $ctx ) && apply_filters( 'shopglut_popup_applies', true, $layout ) ) {
 				$this->popups[] = array( $layout, false );
 			}
 		}
+	}
+
+	/**
+	 * Whether today is inside a popup's dates (empty dates set no limit).
+	 *
+	 * @param array  $trigger Trigger settings.
+	 * @param string $today   Y-m-d in the store's time zone.
+	 * @return bool
+	 */
+	public static function scheduled_now( $trigger, $today ) {
+		foreach ( array( 'show_from' => -1, 'show_until' => 1 ) as $key => $side ) {
+			$date = trim( (string) ( $trigger[ $key ] ?? '' ) );
+			if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) && strcmp( $today, $date ) * $side > 0 ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Option with view and action counts: popup ID => array( views, actions ). */
+	const STATS = 'shopglut_popup_stats';
+
+	/** Count a view or an action of a popup that is switched on. */
+	public function count( $id, $what ) {
+		$ids = wp_list_pluck( ShopGlut_Layouts::active( 'popups' ), 'id' );
+		if ( ! in_array( $what, array( 'views', 'actions' ), true ) || ! in_array( $id, array_map( 'intval', $ids ), true ) ) {
+			return false;
+		}
+		$stats                  = (array) get_option( self::STATS, array() );
+		$stats[ $id ]           = ( $stats[ $id ] ?? array() ) + array( 'views' => 0, 'actions' => 0 );
+		++$stats[ $id ][ $what ];
+		update_option( self::STATS, $stats, false );
+		do_action( 'shopglut_popup_counted', $id, $what );
+		return true;
+	}
+
+	public function ajax_count() {
+		// No nonce: cached pages cannot carry one. These counts are a guide only; a visitor could inflate them.
+		if ( $this->opt( 'statistics', true ) && ! current_user_can( 'manage_woocommerce' ) ) {
+			$this->count( isset( $_POST['popup'] ) ? absint( $_POST['popup'] ) : 0, isset( $_POST['what'] ) ? sanitize_key( $_POST['what'] ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		}
+		wp_send_json_success();
+	}
+
+	public function stats_menu() {
+		add_submenu_page( 'tools.php', __( 'Popup statistics', 'shopglut' ), __( 'Popup statistics', 'shopglut' ), 'manage_woocommerce', 'sg-popup-stats', array( $this, 'stats_page' ) );
+	}
+
+	public function stats_page() {
+		if ( isset( $_POST['sg_reset'] ) && current_user_can( 'manage_woocommerce' ) && check_admin_referer( 'sg_popup_reset' ) ) {
+			delete_option( self::STATS );
+			do_action( 'shopglut_popup_stats_reset' );
+		}
+		$stats = (array) get_option( self::STATS, array() );
+		echo '<div class="wrap"><h1>' . esc_html__( 'Popup statistics', 'shopglut' ) . '</h1><table class="widefat striped" style="max-width:640px"><thead><tr><th>' . esc_html__( 'Popup', 'shopglut' ) . '</th><th>' . esc_html__( 'Views', 'shopglut' ) . '</th><th>' . esc_html__( 'Actions (sign-ups, button clicks)', 'shopglut' ) . '</th><th>%</th></tr></thead><tbody>';
+		foreach ( $stats as $id => $row ) {
+			$layout = ShopGlut_Layouts::get( $id );
+			echo '<tr><td>' . esc_html( $layout && ! empty( $layout['name'] ) ? $layout['name'] : '#' . $id ) . '</td><td>' . (int) $row['views'] . '</td><td>' . (int) $row['actions'] . '</td><td>' . esc_html( $row['views'] ? round( 100 * $row['actions'] / $row['views'], 1 ) : '0' ) . '</td></tr>';
+		}
+		if ( ! $stats ) {
+			echo '<tr><td colspan="4">' . esc_html__( 'Nothing counted yet.', 'shopglut' ) . '</td></tr>';
+		}
+		echo '</tbody></table><p class="description">' . esc_html__( 'Visits by store managers are not counted. Counts are a guide, not an audit.', 'shopglut' ) . '</p>';
+		/** Pro adds figures per day and coupon revenue. */
+		do_action( 'shopglut_popup_stats_after', $stats );
+		echo '<form method="post">';
+		wp_nonce_field( 'sg_popup_reset' );
+		echo '<p><button class="button" name="sg_reset" value="1">' . esc_html__( 'Reset', 'shopglut' ) . '</button></p></form></div>';
 	}
 
 	/* ---------------------------------------------------------------------
@@ -225,14 +310,26 @@ class ShopGlut_Popups {
 	private static function placeholders( $text ) {
 		$user  = wp_get_current_user();
 		$total = ( function_exists( 'WC' ) && WC()->cart ) ? wp_strip_all_tags( WC()->cart->get_cart_total() ) : '';
-		return strtr(
-			(string) $text,
-			array(
-				'{site_name}'  => get_bloginfo( 'name' ),
-				'{first_name}' => $user && $user->exists() ? ( $user->first_name ? $user->first_name : $user->display_name ) : '',
-				'{cart_total}' => $total,
-			)
+		$list  = array(
+			'{site_name}'  => get_bloginfo( 'name' ),
+			'{first_name}' => $user && $user->exists() ? ( $user->first_name ? $user->first_name : $user->display_name ) : '',
+			'{cart_total}' => $total,
 		);
+		return strtr( (string) $text, (array) apply_filters( 'shopglut_popup_placeholders', $list ) );
+	}
+
+	/**
+	 * Popup types whose form saves a subscriber.
+	 *
+	 * @return array
+	 */
+	public static function form_types() {
+		/**
+		 * Popup types with a subscribe form.
+		 *
+		 * @param array $types Types.
+		 */
+		return (array) apply_filters( 'shopglut_popup_form_types', array( 'subscribe' ) );
 	}
 
 	/**
@@ -249,7 +346,7 @@ class ShopGlut_Popups {
 		foreach ( $this->popups as $item ) {
 			list( $layout, $preview ) = $item;
 			if ( ! in_array( $layout['template'], self::FREE_TYPES, true ) ) {
-				do_action( 'shopglut_popup_render_' . $layout['template'], $layout, $preview );
+				do_action( 'shopglut_popup_render_' . $layout['template'], $layout, $preview, $this );
 				continue;
 			}
 			$this->render_popup( $layout, $preview );
@@ -262,11 +359,14 @@ class ShopGlut_Popups {
 	 *
 	 * @param array $layout  Layout.
 	 * @param bool  $preview Editor preview (ignores frequency and devices).
+	 * @param array $as      Extension types: type, classes, config, before (callable printing above the form),
+	 *                       actions (callable printing in place of the buttons), no_close.
 	 * @return void
 	 */
-	private function render_popup( $layout, $preview ) {
+	public function render_popup( $layout, $preview, $as = array() ) {
 		$id   = (int) $layout['id'];
-		$type = $layout['template'];
+		// An extension type is drawn as one of the popup kinds, with its own classes, settings and parts.
+		$type = isset( $as['type'] ) ? $as['type'] : $layout['template'];
 		$bar  = 'bar' === $type;
 		$c    = self::section( $layout, 'content' );
 		$t    = self::section( $layout, 'trigger' );
@@ -281,6 +381,7 @@ class ShopGlut_Popups {
 			'type'        => $type,
 			'preview'     => $preview,
 			'openOn'      => self::v( $t, 'open_on', 'load' ),
+			'view'        => (string) self::v( $t, 'view_selector', '' ),
 			'delay'       => (int) self::v( $t, 'delay', $bar ? 0 : 5 ),
 			'scroll'      => (int) self::v( $t, 'scroll_percent', 50 ),
 			'selector'    => (string) self::v( $t, 'click_selector', '' ),
@@ -297,6 +398,9 @@ class ShopGlut_Popups {
 			'after'       => self::v( $c, 'after_subscribe', 'message' ),
 			'redirect'    => esc_url_raw( (string) self::v( $c, 'redirect_url', '' ) ),
 		);
+		$config['count'] = ! $preview && $this->opt( 'statistics', true );
+		/** The popup's script settings. */
+		$config = (array) apply_filters( 'shopglut_popup_config', $config, $layout );
 		$position    = sanitize_key( (string) self::v( $d, 'position', $default_pos ) );
 		$animation   = sanitize_key( (string) self::v( $b, 'animation', $bar ? 'slide-down' : 'fade' ) );
 		$color       = function ( $key, $default ) use ( $d ) {
@@ -323,22 +427,38 @@ class ShopGlut_Popups {
 		$coupon  = (string) self::v( $c, 'coupon_code', '' );
 		$title   = 'shopglut-popup-title-' . $id;
 
+		$inline  = ! empty( $as['inline'] );
 		$classes = array( 'shopglut-popup', 'shopglut-popup--' . $type, 'pos-' . $position, 'anim-' . $animation );
+		if ( $inline ) {
+			$classes   = array( 'shopglut-popup', 'shopglut-popup--' . $type, 'is-inline', 'is-open' );
+			$title     = 'shopglut-inline-title-' . $id;
+			$as['no_close'] = true;
+		}
+		$video = $bar ? '' : self::video( (string) self::v( $c, 'video_url', '' ), $inline );
+		$css   = trim( wp_strip_all_tags( (string) self::v( $d, 'custom_css', '' ) ) );
 		if ( $img_url && ! $bar ) {
 			$classes[] = 'has-image img-' . $img_pos;
 		}
-		$extra = sanitize_html_class( (string) self::v( $d, 'css_class', '' ) );
+		$config  = array_merge( $config, (array) ( $as['config'] ?? array() ) );
+		$classes = array_merge( $classes, array_map( 'sanitize_html_class', (array) ( $as['classes'] ?? array() ) ) );
+		$extra   = sanitize_html_class( (string) self::v( $d, 'css_class', '' ) );
 		if ( $extra ) {
 			$classes[] = $extra;
 		}
 		$role = $bar ? 'role="region" aria-label="' . esc_attr( $heading ? wp_strip_all_tags( $heading ) : __( 'Announcement', 'shopglut' ) ) . '"' : 'role="dialog" aria-modal="' . ( 'slide-in' === $type ? 'false' : 'true' ) . '" aria-labelledby="' . esc_attr( $title ) . '"';
+		if ( $inline ) {
+			$role = 'aria-labelledby="' . esc_attr( $title ) . '"';
+		}
+		if ( '' !== $css ) {
+			echo '<style>' . $css . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- tags stripped; written by the store.
+		}
 		?>
-		<div id="shopglut-popup-<?php echo esc_attr( $id ); ?>" class="<?php echo esc_attr( implode( ' ', $classes ) ); ?>" style="<?php echo esc_attr( $style ); ?>" data-config="<?php echo esc_attr( wp_json_encode( $config ) ); ?>" hidden>
-			<?php if ( ! $bar && 'slide-in' !== $type ) : ?>
+		<div id="shopglut-<?php echo $inline ? 'inline' : 'popup'; ?>-<?php echo esc_attr( $id ); ?>" class="<?php echo esc_attr( implode( ' ', $classes ) ); ?>" style="<?php echo esc_attr( $style ); ?>" data-config="<?php echo esc_attr( wp_json_encode( $config ) ); ?>"<?php echo $inline ? '' : ' hidden'; ?>>
+			<?php if ( ! $bar && 'slide-in' !== $type && ! $inline ) : ?>
 				<div class="shopglut-popup-overlay"></div>
 			<?php endif; ?>
 			<div class="shopglut-popup-box" <?php echo $role; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?> tabindex="-1"<?php echo ( $img_url && 'background' === $img_pos && ! $bar ) ? ' style="background-image:url(' . esc_url( $img_url ) . ')"' : ''; ?>>
-				<?php if ( self::v( $b, 'close_button', true ) ) : ?>
+				<?php if ( empty( $as['no_close'] ) && self::v( $b, 'close_button', true ) ) : ?>
 					<button type="button" class="shopglut-popup-close" data-action="close" aria-label="<?php esc_attr_e( 'Close', 'shopglut' ); ?>"><?php echo shopglut_icon( 'times' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
 				<?php endif; ?>
 				<?php if ( $img_url && ! $bar && 'background' !== $img_pos ) : ?>
@@ -351,11 +471,21 @@ class ShopGlut_Popups {
 					<?php if ( '' !== trim( wp_strip_all_tags( $body ) ) ) : ?>
 						<div class="shopglut-popup-body"><?php echo wp_kses_post( $bar ? $body : wpautop( do_shortcode( $body ) ) ); ?></div>
 					<?php endif; ?>
+					<?php
+					echo $video; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in video().
+					/** Pro prints its countdown here. */
+					do_action( 'shopglut_popup_content', $layout, $c );
+					?>
 					<?php if ( '' !== $coupon ) : ?>
 						<div class="shopglut-popup-coupon"><code><?php echo esc_html( $coupon ); ?></code><button type="button" data-action="copy" data-code="<?php echo esc_attr( $coupon ); ?>"><?php esc_html_e( 'Copy', 'shopglut' ); ?></button></div>
 					<?php endif; ?>
 					<?php
-					if ( 'subscribe' === $type ) {
+					if ( isset( $as['before'] ) ) {
+						call_user_func( $as['before'], $layout );
+					}
+					if ( isset( $as['actions'] ) ) {
+						call_user_func( $as['actions'], $layout );
+					} elseif ( 'subscribe' === $type ) {
 						$this->render_form( $layout, $c );
 					} else {
 						$text = (string) self::v( $c, 'button_text', '' );
@@ -368,8 +498,17 @@ class ShopGlut_Popups {
 							}
 						}
 					}
+					$second = isset( $as['actions'] ) || 'subscribe' === $type ? '' : (string) self::v( $c, 'button2_text', '' );
+					if ( '' !== $second ) {
+						$url = (string) self::v( $c, 'button2_url', '' );
+						if ( '' === $url ) {
+							echo '<button type="button" class="shopglut-popup-btn is-second" data-action="close">' . esc_html( $second ) . '</button>';
+						} else {
+							echo '<a class="shopglut-popup-btn is-second" data-action="link" href="' . esc_url( $url ) . '">' . esc_html( $second ) . '</a>';
+						}
+					}
 					$decline = (string) self::v( $c, 'decline_text', $bar ? '' : __( 'No thanks', 'shopglut' ) );
-					if ( ! $bar && '' !== $decline ) {
+					if ( ! $bar && ! $inline && '' !== $decline && ! isset( $as['actions'] ) ) {
 						echo '<button type="button" class="shopglut-popup-decline" data-action="close">' . esc_html( $decline ) . '</button>';
 					}
 					?>
@@ -380,13 +519,55 @@ class ShopGlut_Popups {
 	}
 
 	/**
+	 * Markup of a video address. Its source is set by the script when the popup opens.
+	 *
+	 * @param string $url  Address.
+	 * @param bool   $now  Load at once (a popup shown inside a page).
+	 * @return string
+	 */
+	public static function video( $url, $now = false ) {
+		$src = '';
+		if ( preg_match( '~(?:youtu\.be/|youtube\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/))([\w-]{11})~', $url, $m ) ) {
+			$src = 'https://www.youtube-nocookie.com/embed/' . $m[1];
+		} elseif ( preg_match( '~vimeo\.com/(?:video/)?(\d+)~', $url, $m ) ) {
+			$src = 'https://player.vimeo.com/video/' . $m[1];
+		}
+		$attr = $now ? 'src' : 'data-src';
+		if ( $src ) {
+			return '<div class="shopglut-popup-video"><iframe ' . $attr . '="' . esc_url( $src ) . '" title="' . esc_attr__( 'Video', 'shopglut' ) . '" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>';
+		}
+		if ( preg_match( '~\.(mp4|webm)(\?|$)~i', $url ) ) {
+			return '<div class="shopglut-popup-video"><video ' . $attr . '="' . esc_url( $url ) . '" controls playsinline preload="metadata"></video></div>';
+		}
+		return '';
+	}
+
+	/**
+	 * [shopglut_popup id=""]: a popup's content inside the page.
+	 *
+	 * @param array $atts Attributes.
+	 * @return string
+	 */
+	public function inline_shortcode( $atts ) {
+		$atts   = shortcode_atts( array( 'id' => 0 ), $atts, 'shopglut_popup' );
+		$layout = ShopGlut_Layouts::get( absint( $atts['id'] ) );
+		if ( ! $layout || 'popups' !== $layout['module'] || ! in_array( $layout['template'], self::FREE_TYPES, true ) || 'bar' === $layout['template'] ) {
+			return '';
+		}
+		$this->assets();
+		ob_start();
+		$this->render_popup( $layout, false, array( 'inline' => true ) );
+		return ob_get_clean();
+	}
+
+	/**
 	 * Subscribe form.
 	 *
 	 * @param array $layout Layout.
 	 * @param array $c      Content settings.
 	 * @return void
 	 */
-	private function render_form( $layout, $c ) {
+	public function render_form( $layout, $c ) {
 		$consent      = self::v( $c, 'consent', 'none' );
 		$consent_text = (string) self::v( $c, 'consent_text', $this->opt( 'consent_text', __( 'I agree to receive emails and accept the privacy policy.', 'shopglut' ) ) );
 		?>
@@ -429,7 +610,13 @@ class ShopGlut_Popups {
 	 * @return void
 	 */
 	public function enqueue() {
-		if ( ! $this->popups ) {
+		if ( $this->popups ) {
+			$this->assets();
+		}
+	}
+
+	private function assets() {
+		if ( wp_script_is( 'shopglut-popups' ) ) {
 			return;
 		}
 		wp_enqueue_style( 'shopglut-popups', $this->module->url . 'frontend/assets/popups.css', array(), SHOPGLUT_VERSION );
@@ -474,10 +661,17 @@ class ShopGlut_Popups {
 			wp_send_json_error( array( 'message' => __( 'Please enter a valid email address.', 'shopglut' ) ) );
 		}
 		$layout = $popup_id ? ShopGlut_Layouts::get( $popup_id ) : null;
-		if ( ! $layout || 'popups' !== $layout['module'] || 'subscribe' !== $layout['template'] ) {
+		if ( ! $layout || 'popups' !== $layout['module'] || ! in_array( $layout['template'], self::form_types(), true ) ) {
 			wp_send_json_error( array( 'message' => __( 'This form is no longer available.', 'shopglut' ) ) );
 		}
-		$c = self::section( $layout, 'content' );
+		/**
+		 * The popup as its form was shown. An extension adds its types' starting values, so what the form
+		 * asks for is also what the server checks.
+		 *
+		 * @param array $layout Popup.
+		 */
+		$layout = apply_filters( 'shopglut_popup_form_layout', $layout );
+		$c      = self::section( $layout, 'content' );
 		if ( 'required' === self::v( $c, 'consent', 'none' ) && ! $consent ) {
 			wp_send_json_error( array( 'message' => __( 'Please accept the consent checkbox.', 'shopglut' ) ) );
 		}
@@ -496,7 +690,8 @@ class ShopGlut_Popups {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom table.
 			$exists = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE email = %s', self::table(), $email ) );
 			if ( $exists ) {
-				wp_send_json_success( array( 'message' => __( 'You are already subscribed. Thank you!', 'shopglut' ) ) );
+				/** This filter is documented below. */
+				wp_send_json_success( apply_filters( 'shopglut_popup_subscribe_response', array( 'message' => __( 'You are already subscribed. Thank you!', 'shopglut' ) ), $email, $layout ) );
 			}
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- custom table.
 			$wpdb->insert(
@@ -527,7 +722,14 @@ class ShopGlut_Popups {
 		 * @param bool   $consent  Consent given.
 		 */
 		do_action( 'shopglut_popup_subscribed', $email, $name, $layout, $consent );
-		wp_send_json_success( array( 'message' => (string) self::v( $c, 'success_message', __( 'Thanks! Check your inbox.', 'shopglut' ) ) ) );
+		/**
+		 * What the form gets back. Extensions unlock content or give a prize here.
+		 *
+		 * @param array  $data   message and anything the popup type's script reads.
+		 * @param string $email  Email.
+		 * @param array  $layout Popup.
+		 */
+		wp_send_json_success( apply_filters( 'shopglut_popup_subscribe_response', array( 'message' => (string) self::v( $c, 'success_message', __( 'Thanks! Check your inbox.', 'shopglut' ) ) ), $email, $layout ) );
 	}
 
 	/* ---------------------------------------------------------------------

@@ -11,7 +11,8 @@
 defined( 'ABSPATH' ) || exit;
 
 $shopglut_popup_is_bar       = 'bar' === $template;
-$shopglut_popup_is_subscribe = 'subscribe' === $template;
+// The same list as ShopGlut_Popups::form_types(), which is not loaded while the module is off.
+$shopglut_popup_is_subscribe = in_array( $template, (array) apply_filters( 'shopglut_popup_form_types', array( 'subscribe' ) ), true );
 
 // Content.
 $shopglut_popup_content = array(
@@ -48,6 +49,15 @@ if ( ! $shopglut_popup_is_bar ) {
 			'background' => __( 'Background', 'shopglut' ),
 		),
 		'default' => 'top',
+	);
+}
+
+if ( ! $shopglut_popup_is_bar ) {
+	$shopglut_popup_content[] = array(
+		'id'    => 'video_url',
+		'type'  => 'text',
+		'title' => __( 'Video', 'shopglut' ),
+		'desc'  => __( 'A YouTube, Vimeo or .mp4 address. It loads only when the popup opens.', 'shopglut' ),
 	);
 }
 
@@ -170,6 +180,30 @@ if ( ! $shopglut_popup_is_bar ) {
 	);
 }
 
+if ( ! $shopglut_popup_is_subscribe ) {
+	$shopglut_popup_content[] = array(
+		'id'    => 'button2_text',
+		'type'  => 'text',
+		'title' => __( 'Second button text', 'shopglut' ),
+		'desc'  => __( 'Leave empty for one button.', 'shopglut' ),
+	);
+	$shopglut_popup_content[] = array(
+		'id'    => 'button2_url',
+		'type'  => 'text',
+		'title' => __( 'Second button link', 'shopglut' ),
+		'desc'  => __( 'Empty: the second button closes the popup.', 'shopglut' ),
+	);
+}
+
+if ( ! $shopglut_popup_is_bar && ! empty( $layout['id'] ) ) {
+	$shopglut_popup_content[] = array(
+		'type'    => 'notice',
+		'style'   => 'info',
+		/* translators: %d: popup ID */
+		'content' => esc_html( sprintf( __( 'To show this inside a page instead of as a popup: [shopglut_popup id="%1$d"]. Popup ID: %1$d.', 'shopglut' ), $layout['id'] ) ),
+	);
+}
+
 // Trigger.
 $shopglut_popup_trigger = array(
 	array(
@@ -179,7 +213,8 @@ $shopglut_popup_trigger = array(
 		'options' => array(
 			'load'   => __( 'On page load', 'shopglut' ),
 			'scroll' => __( 'After scrolling', 'shopglut' ),
-			'click'  => __( 'On click', 'shopglut' ),
+			'click'   => __( 'On click', 'shopglut' ),
+			'element' => __( 'Element reached', 'shopglut' ),
 		),
 		'default' => 'load',
 	),
@@ -209,6 +244,23 @@ $shopglut_popup_trigger = array(
 		'title'      => __( 'Elements that open it (CSS selector)', 'shopglut' ),
 		'desc'       => __( 'For example .open-offer. Links to #shopglut-popup-{id} always open this popup.', 'shopglut' ),
 		'dependency' => array( 'open_on', '==', 'click' ),
+	),
+	array(
+		'id'         => 'view_selector',
+		'type'       => 'text',
+		'title'      => __( 'Element that opens it when it scrolls into view (CSS selector)', 'shopglut' ),
+		'desc'       => __( 'For example .site-footer or #reviews.', 'shopglut' ),
+		'dependency' => array( 'open_on', '==', 'element' ),
+	),
+	array(
+		'id'    => 'show_from',
+		'type'  => 'text',
+		'title' => __( 'Show from date (YYYY-MM-DD, empty = now)', 'shopglut' ),
+	),
+	array(
+		'id'    => 'show_until',
+		'type'  => 'text',
+		'title' => __( 'Show until date (YYYY-MM-DD, empty = no end)', 'shopglut' ),
 	),
 );
 
@@ -431,6 +483,13 @@ $shopglut_popup_design[] = array(
 	'id'    => 'css_class',
 	'type'  => 'text',
 	'title' => __( 'Extra CSS class', 'shopglut' ),
+);
+
+$shopglut_popup_design[] = array(
+	'id'    => 'custom_css',
+	'type'  => 'textarea',
+	'title' => __( 'Custom CSS', 'shopglut' ),
+	'desc'  => __( 'Start each rule with #shopglut-popup-ID or your extra class.', 'shopglut' ),
 );
 
 $shopglut_popup_section = static function ( $id, $title, $icon, $fields ) {

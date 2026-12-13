@@ -98,7 +98,12 @@ class AppGlut_Field_repeater extends AppGlut_Field {
 
 	protected function render_item( $values, $prefix, $index, $template = false ) {
 		$title_field = $this->title_field();
-		$title       = ( $title_field && ! empty( $values[ $title_field ] ) && is_scalar( $values[ $title_field ] ) ) ? $values[ $title_field ] : '';
+		// A dotted name reaches into nested values.
+		$title = $values;
+		foreach ( explode( '.', (string) $title_field ) as $part ) {
+			$title = is_array( $title ) && isset( $title[ $part ] ) ? $title[ $part ] : '';
+		}
+		$title = is_scalar( $title ) ? $title : '';
 		$collapsed   = 'group' === $this->style && ! $template && $this->opt( 'collapsed', true );
 
 		echo '<div class="agf-repeater-item' . ( $collapsed ? ' agf-collapsed' : '' ) . '" data-index="' . esc_attr( $index ) . '">';

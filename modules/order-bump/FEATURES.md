@@ -1,5 +1,7 @@
 # Order Bump: Feature Spec
 
+> Old plan. What is built now is listed in `shopglut-order-bump-features.md`.
+
 - **ID**: `order-bump` · **Plugin**: ShopGlut · **Code**: `modules/order-bump/module.php`
 - **Benchmarked against**: CartFlows (200k), FunnelKit Funnel Builder (order bumps), WooCommerce Order Bump plugins
 

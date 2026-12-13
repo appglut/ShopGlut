@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Drawer } from 'antd';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faGaugeHigh, faCubes, faGear, faToolbox, faStar, faHouse } from '@fortawesome/free-solid-svg-icons';
+import { faGaugeHigh, faCubes, faGear, faToolbox, faStar, faHouse, faSwatchbook } from '@fortawesome/free-solid-svg-icons';
 import { __ } from '@wordpress/i18n';
 import { _admin, _pg, _dashboard, _logo, moduleList, CATEGORIES } from './adminData';
 import { moduleIcon, categoryLabel } from './icons';
@@ -19,6 +19,8 @@ export default function NavMenu() {
   const main = applyFilters('shopglut.navMenu.items', [
     { key: 'shopglut', label: __( 'Dashboard', 'shopglut' ), icon: faGaugeHigh, href: _pg.dashboard },
     { key: 'shopglut-modules', label: __( 'Modules', 'shopglut' ), icon: faCubes, href: _pg.modules },
+    { key: 'shopglut-setup', label: __( 'Store Setup', 'shopglut' ), icon: faHouse, href: _pg.setup },
+    { key: 'shopglut-templates', label: __( 'Woo Themes', 'shopglut' ), icon: faSwatchbook, href: _pg.templates },
   ]);
   const footer = [
     { key: 'shopglut-settings', label: __( 'Global Settings', 'shopglut' ), icon: faGear, href: _pg.settings },
@@ -46,7 +48,7 @@ export default function NavMenu() {
         width={290}
         title={<img src={_logo()} alt="ShopGlut" className="sg-drawer-logo" />}
         rootClassName="sg-nav-drawer"
-        styles={{ body: { padding: '10px 0' }, header: { background: 'linear-gradient(135deg, #12101f 0%, #1e1638 55%, #2a1d52 100%)', borderBottom: 0 } }}
+        styles={{ body: { padding: '10px 0' }, header: { background: '#1a1a2e', borderBottom: 0 } }}
       >
         <nav className="sg-nav-list">
           {main.map(link)}

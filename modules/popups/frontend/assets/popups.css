@@ -67,3 +67,10 @@ html.shopglut-popup-locked, html.shopglut-popup-locked body { overflow: hidden; 
 @media (prefers-reduced-motion: reduce) { .shopglut-popup-box, .shopglut-popup-overlay { transition: none !important; } }
 /* The open state must win over the animation start positions above. */
 .shopglut-popup.is-open[class] .shopglut-popup-box { opacity: 1; transform: none; }
+
+.shopglut-popup-video { position: relative; margin: 12px 0; aspect-ratio: 16 / 9; }
+.shopglut-popup-video iframe, .shopglut-popup-video video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.shopglut-popup .shopglut-popup-btn.is-second, .shopglut-popup .shopglut-popup-btn.is-second:hover { background: transparent; color: var(--sgp-text) !important; box-shadow: inset 0 0 0 2px currentColor; margin-top: 8px; }
+.shopglut-popup .sgpp-countdown { color: var(--sgp-text); }
+.shopglut-popup.is-inline { position: static; inset: auto; display: block; opacity: 1; visibility: visible; pointer-events: auto; z-index: auto; }
+.shopglut-popup.is-inline .shopglut-popup-box { position: relative; inset: auto; transform: none; margin: 16px auto; max-height: none; opacity: 1; border: 1px solid rgba(17, 24, 39, 0.12); box-shadow: none; }

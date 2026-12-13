@@ -53,7 +53,15 @@ function shopglut_get_setting( $key, $default = null ) {
  */
 function shopglut_get_module_setting( $module, $key, $default = null ) {
 	$value = appglut_get_option( ShopGlut_Panels::module_option( $module ), $key );
-	return null === $value ? $default : $value;
+	$value = null === $value ? $default : $value;
+	/**
+	 * A module setting. A product page design replaces it here while it draws its page.
+	 *
+	 * @param mixed  $value  Value.
+	 * @param string $module Module ID.
+	 * @param string $key    Setting.
+	 */
+	return apply_filters( 'shopglut_module_setting', $value, $module, $key );
 }
 
 /**

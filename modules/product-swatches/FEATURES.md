@@ -1,8 +1,11 @@
 # Variation Swatches: Feature Spec
 
+> **2026-11-29:** this spec is built. What each feature does, its tier and how it was checked are in
+> [COMPETITOR-COMPARISON.md](COMPETITOR-COMPARISON.md). The "known problems" below are fixed.
+
 - **ID**: `product-swatches`
 - **Type**: builder. Each layout is a "swatch style" and can be limited to chosen attributes (`display_fields`).
-- **Templates**: Free 1–10, Pro 11–30.
+- **Templates**: Free 1–8 and 10, Pro 9 and 11–50.
 - **Old code [O]**: `productswatches-glut/src/enhancements/ProductSwatches/`
   - template1 (dropdown) and template2 (buttons) are real.
   - `AttributeSwatchesManager.php` handles layout-to-attribute assignment and global settings.
