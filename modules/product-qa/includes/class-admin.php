@@ -126,7 +126,7 @@ class ShopGlut_Product_Qa_Admin {
 		echo '<input type="hidden" name="sg_q_sorted" id="sg-q-sorted" value=""><div id="sg-q-list">';
 		foreach ( $questions as $q ) {
 			$id = (int) $q->comment_ID;
-			echo '<div class="sg-q-row" style="border-bottom:1px solid #dcdcde;padding:8px 0;background:#fff"><input type="hidden" name="sg_q_order[]" value="' . $id . '"><p><span class="dashicons dashicons-menu" style="cursor:move" title="' . esc_attr__( 'Drag to reorder', 'shopglut' ) . '"></span> <strong>' . esc_html( $q->comment_content ) . '</strong> — ' . esc_html( $q->comment_author ) . ( '1' === (string) $q->comment_approved ? '' : ' <em>(' . esc_html__( 'held', 'shopglut' ) . ')</em>' ) . '</p>';
+			echo '<div class="sg-q-row" style="border-bottom:1px solid #dcdcde;padding:8px 0;background:#fff"><input type="hidden" name="sg_q_order[]" value="' . esc_attr( $id ) . '"><p><span class="dashicons dashicons-menu" style="cursor:move" title="' . esc_attr__( 'Drag to reorder', 'shopglut' ) . '"></span> <strong>' . esc_html( $q->comment_content ) . '</strong> — ' . esc_html( $q->comment_author ) . ( '1' === (string) $q->comment_approved ? '' : ' <em>(' . esc_html__( 'held', 'shopglut' ) . ')</em>' ) . '</p>';
 			foreach ( get_comments( array( 'parent' => $id, 'status' => 'all', 'order' => 'ASC' ) ) as $a ) {
 				echo '<p style="margin-left:20px">' . esc_html( wp_strip_all_tags( $a->comment_content ) ) . ' <a href="' . esc_url( get_edit_comment_link( $a ) ) . '">' . esc_html__( 'Edit', 'shopglut' ) . '</a></p>';
 			}

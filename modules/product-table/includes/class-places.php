@@ -90,8 +90,7 @@ class ShopGlut_Product_Table_Places {
 			return;
 		}
 		$columns = (string) $this->m->opt( 'variation_columns', '' );
-		echo $this->m->view->table( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the view escapes.
-			$this->m->atts( array( 'product' => $product->get_id(), 'columns' => $columns ? $columns : 'image,name,sku,price,stock,qty,cart', 'search' => 'no', 'filter' => 'no', 'sort_menu' => 'no', 'ajax' => 'no', 'pagination' => 'none' ) )
-		);
+		$atts = $this->m->atts( array( 'product' => $product->get_id(), 'columns' => $columns ? $columns : 'image,name,sku,price,stock,qty,cart', 'search' => 'no', 'filter' => 'no', 'sort_menu' => 'no', 'ajax' => 'no', 'pagination' => 'none' ) );
+		echo $this->m->view->table( $atts ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the view escapes.
 	}
 }

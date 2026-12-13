@@ -133,16 +133,14 @@
 				return matches( row, q, wanted );
 			} );
 			var size = cfg.server ? 0 : cfg.page;
-			var count = size ? Math.max( 1, Math.ceil( matched.length / size ) ) : 1;
+			// The server says how many pages there are; counting the rows it sent would jump back to page 1.
+			var count = cfg.server ? Math.max( 1, serverPages ) : ( size ? Math.max( 1, Math.ceil( matched.length / size ) ) : 1 );
 			page = Math.min( page, count - 1 );
 			/* Rows stay in the form when hidden, so ticks survive searching and paging. */
 			rows.forEach( function ( row ) { row.hidden = true; } );
 			var visible = ! size ? matched : ( cfg.more ? matched.slice( 0, shown * size ) : matched.slice( page * size, ( page + 1 ) * size ) );
 			visible.forEach( function ( row ) { row.hidden = false; } );
 			form.querySelector( '.sg-pt-empty' ).hidden = matched.length > 0;
-			if ( cfg.server ) {
-				count = serverPages;
-			}
 			pages.hidden = cfg.more || count < 2;
 			pages.querySelector( 'span' ).textContent = ( page + 1 ) + ' / ' + count;
 			more.hidden = ! cfg.more || ( cfg.server ? page + 1 >= serverPages : visible.length >= matched.length );

@@ -3,8 +3,8 @@ Contributors: appglut
 Tags: woocommerce, variation swatches, wishlist, product badges, ajax search
 Requires at least: 6.2
 Requires PHP: 7.4
-Tested up to: 7.1
-Stable tag: 2.4.0
+Tested up to: 7.2
+Stable tag: 2.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -200,6 +200,7 @@ ShopGlut sends no personal data anywhere by default. These features load content
 * **YouTube and Vimeo** (Product Video module): a video you add to a product is shown with the embed of the service it is hosted on. To get the embed, your site sends the video link to that service (WordPress oEmbed). When a visitor opens that product page, their browser loads the player from YouTube (youtube-nocookie.com) or Vimeo, which receives the visitor's IP address and browser details. YouTube: [terms](https://www.youtube.com/t/terms), [privacy policy](https://policies.google.com/privacy). Vimeo: [terms](https://vimeo.com/terms), [privacy policy](https://vimeo.com/privacy).
 * **OpenStreetMap** (Store Locator module): the store map is an embedded map from openstreetmap.org, loaded in the visitor's browser with the store's coordinates. [Terms](https://wiki.osmfoundation.org/wiki/Terms_of_Use), [privacy policy](https://osmfoundation.org/wiki/Privacy_Policy). The "Directions" link opens Google Maps only when the visitor clicks it ([terms](https://policies.google.com/terms), [privacy policy](https://policies.google.com/privacy)).
 * **Your AI provider** (AI Review Summary module): it uses the AI client built into WordPress and the provider you set up in Settings → Connectors. It sends the product name and the text and rating of its reviews, without reviewer names or emails. Nothing is sent while the module is off. The provider's own terms and privacy policy apply.
+* **Google Analytics** (Coming Soon & Maintenance module, only if you enter your own measurement ID): the coming soon page loads Google's tag from googletagmanager.com in the visitor's browser. [Terms](https://marketingplatform.google.com/about/analytics/terms/us/), [privacy policy](https://policies.google.com/privacy).
 * **Google Fonts** (Shop & Archive Builder): only when you choose a Google font in a design's typography settings, the font is loaded from fonts.googleapis.com in the visitor's browser. [Terms](https://developers.google.com/fonts/terms), [privacy policy](https://policies.google.com/privacy).
 * **Share links** (Wishlist): Facebook, X, Pinterest, LinkedIn, WhatsApp, Telegram, Reddit and VK are plain links. Nothing is sent to them unless the visitor clicks one, which opens that site with the wishlist's link.
 
@@ -214,6 +215,12 @@ ShopGlut sends no personal data anywhere by default. These features load content
 7. The wishlist page with bulk actions, add all to cart and sharing.
 
 == Changelog ==
+
+= 2.5.0 =
+* 📋 New: **Product Table** is open: save tables or use [shopglut_product_table] with the columns you choose, with search, filters, sorting, pages and AJAX add to cart, variations as rows or dropdowns, and tables on shop and product pages.
+* 🗂️ **Product Tabs** is now also open on stores that installed 2.3.0 or 2.4.0.
+* 🔧 Updates to other modules, including shop filters, order bump, product video, side cart, size chart, brands, product Q&A, photo reviews and order tracking.
+* ✅ Declares High-Performance Order Storage (HPOS) compatibility. Tested with WordPress 7.2.
 
 = 2.4.0 =
 * 🏷️ New: **Product Badges** with 144 ready-made picture badges in 24 shapes, 33 ready designs, a condition builder with AND / OR, 13 positions, 10 places on the page, tooltips, your own HTML and CSS, text variables, and a gallery to pick a picture and press Customize.

@@ -36,6 +36,7 @@ class ShopGlut_Setup {
 	 * @return void
 	 */
 	public static function init() {
+		add_action( 'admin_init', array( __CLASS__, 'unlock_finished' ) );
 		add_action( 'admin_init', array( __CLASS__, 'redirect' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'notice' ) );
 	}
@@ -58,14 +59,36 @@ class ShopGlut_Setup {
 	}
 
 	/** Module types that stay closed on a new install. */
-	const NEW_INSTALL_LOCKED_TYPES = array( 'cart' );
+	const NEW_INSTALL_LOCKED_TYPES = array();
 
 	/** Modules that stay closed on a new install, until they are finished. */
 	const NEW_INSTALL_LOCKED_MODULES = array(
 		'measurement-price', 'shop-filters', 'review-summary', 'product-video', 'photo-reviews', 'product-qa',
 		'size-chart', 'brands', 'quick-view', 'popups', 'product-comparison', 'urgency', 'coming-soon', 'store-locator',
-		'bought-together', 'order-bump', 'order-tracking', 'product-table', 'checkout-fields', 'side-cart',
+		'bought-together', 'order-bump', 'order-tracking', 'checkout-fields', 'side-cart',
 	);
+
+	/**
+	 * Open modules that have been finished since a store installed ShopGlut. Runs once per release.
+	 *
+	 * @return void
+	 */
+	public static function unlock_finished() {
+		if ( '2.5.0' === get_option( 'shopglut_unlocked_for' ) ) {
+			return;
+		}
+		$locked = get_option( 'shopglut_locked_modules' );
+		$types  = get_option( 'shopglut_locked_categories' );
+		if ( is_array( $types ) && in_array( 'cart', $types, true ) ) {
+			// The product table is a Cart & Checkout module: open the type, keep its unfinished modules closed.
+			update_option( 'shopglut_locked_categories', array_values( array_diff( $types, array( 'cart' ) ) ) );
+			$locked = array_merge( (array) $locked, array( 'bought-together', 'order-bump', 'checkout-fields', 'side-cart' ) );
+		}
+		if ( is_array( $locked ) ) {
+			update_option( 'shopglut_locked_modules', array_values( array_unique( array_diff( $locked, array( 'product-tabs', 'product-table' ) ) ) ) );
+		}
+		update_option( 'shopglut_unlocked_for', '2.5.0' );
+	}
 
 	/**
 	 * Open the setup once, right after a new install.

@@ -311,7 +311,9 @@ class ShopGlut_Module_Coming_Soon extends ShopGlut_Module {
 		$own  = trim( wp_strip_all_tags( (string) $this->opt( 'custom_css' ) ) );
 		$ga   = strtoupper( trim( (string) $this->opt( 'analytics_id' ) ) );
 		if ( preg_match( '/^G-[A-Z0-9]{4,20}$/', $ga ) ) {
-			$html .= '<script async src="https://www.googletagmanager.com/gtag/js?id=' . esc_attr( $ga ) . '"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","' . esc_js( $ga ) . '");</script>';
+			// The page is printed on its own, without wp_head(), so the tags are built here. Only when an ID is saved.
+			$html .= wp_get_script_tag( array( 'src' => 'https://www.googletagmanager.com/gtag/js?id=' . rawurlencode( $ga ), 'async' => true ) )
+				. wp_get_inline_script_tag( 'window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config",' . wp_json_encode( $ga ) . ');' );
 		}
 		$html .= '<style>' . $css . $own . '</style></head><body>';
 		if ( $video && preg_match( '~\.(mp4|webm)(\?|$)~i', $video ) ) {

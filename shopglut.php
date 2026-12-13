@@ -3,7 +3,7 @@
  * Plugin Name: ShopGlut – Variation Swatches, Wishlist, Ajax Search, Product Badges, Themes and Page Builder for WooCommerce
  * Plugin URI:  https://wordpress.org/plugins/shopglut/
  * Description: Complete WooCommerce store themes (5 free, 5 Pro), page builders with ready designs and a live preview, Variation Swatches, Wishlist, Ajax Search and Product Badges.
- * Version:     2.4.0
+ * Version:     2.5.0
  * Author:      AppGlut
  * Author URI:  https://www.appglut.com
  * License:     GPLv2 or later
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHOPGLUT_VERSION', '2.4.0' );
+define( 'SHOPGLUT_VERSION', '2.5.0' );
 define( 'SHOPGLUT_FILE', __FILE__ );
 define( 'SHOPGLUT_BASENAME', plugin_basename( __FILE__ ) );
 define( 'SHOPGLUT_PATH', plugin_dir_path( __FILE__ ) );
