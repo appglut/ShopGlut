@@ -64,7 +64,7 @@ class ShopGlut_Order_Bump_Checkout {
 			isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0,
 			! empty( $_POST['want'] ),
 			isset( $_POST['variation'] ) ? absint( $_POST['variation'] ) : 0,
-			isset( $_POST['attributes'] ) ? (array) wc_clean( wp_unslash( $_POST['attributes'] ) ) : array()
+			isset( $_POST['attributes'] ) ? (array) map_deep( wp_unslash( $_POST['attributes'] ), 'sanitize_text_field' ) : array()
 		);
 		WC()->cart->calculate_totals();
 		$error ? wp_send_json_error( array( 'message' => $error ) ) : wp_send_json_success();

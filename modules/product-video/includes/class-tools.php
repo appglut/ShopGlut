@@ -136,11 +136,13 @@ class ShopGlut_Product_Video_Tools {
 	}
 
 	private static function posted() {
-		return isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] && current_user_can( 'manage_woocommerce' ) && check_admin_referer( 'sg_video_tools' );
+		// Each screen checks the nonce itself, right after this.
+		return isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] && current_user_can( 'manage_woocommerce' );
 	}
 
 	public function bulk_page() {
 		if ( self::posted() ) {
+			check_admin_referer( 'sg_video_tools' );
 			$text = isset( $_POST['sg_video_lines'] ) ? sanitize_textarea_field( wp_unslash( $_POST['sg_video_lines'] ) ) : '';
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- A temporary upload; read only.
 			if ( ! empty( $_FILES['sg_video_csv']['tmp_name'] ) && is_uploaded_file( $_FILES['sg_video_csv']['tmp_name'] ) ) {
@@ -194,10 +196,13 @@ class ShopGlut_Product_Video_Tools {
 	}
 
 	public function remove_page() {
-		if ( self::posted() && ! empty( $_POST['sg_video_sure'] ) ) {
-			$done = self::remove( wp_parse_id_list( sanitize_text_field( wp_unslash( $_POST['sg_video_ids'] ?? '' ) ) ) );
-			/* translators: %d: products. */
-			echo '<div class="notice notice-success inline"><p>' . esc_html( sprintf( __( 'Videos removed from %d products.', 'shopglut' ), $done ) ) . '</p></div>';
+		if ( self::posted() ) {
+			check_admin_referer( 'sg_video_tools' );
+			if ( ! empty( $_POST['sg_video_sure'] ) ) {
+				$done = self::remove( wp_parse_id_list( sanitize_text_field( wp_unslash( $_POST['sg_video_ids'] ?? '' ) ) ) );
+				/* translators: %d: products. */
+				echo '<div class="notice notice-success inline"><p>' . esc_html( sprintf( __( 'Videos removed from %d products.', 'shopglut' ), $done ) ) . '</p></div>';
+			}
 		}
 		echo '<p>' . esc_html__( 'Removes the videos from the products you list, and from their variations. Files stay in the Media Library. This cannot be undone.', 'shopglut' ) . '</p><form method="post">';
 		wp_nonce_field( 'sg_video_tools' );

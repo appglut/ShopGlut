@@ -161,7 +161,9 @@ class ShopGlut_Product_Table_Admin {
 			$out[ $key ] = sanitize_text_field( $value );
 		}
 		// An emptied multiple choice is not posted at all.
-		$out += array( 'category' => '', 'tag' => '', 'exclude_category' => '', 'ids' => '', 'exclude' => '' );
+		foreach ( array( 'category', 'tag', 'exclude_category', 'ids', 'exclude' ) as $empty ) {
+			$out += array( $empty => '' );
+		}
 		if ( $columns ) {
 			$out['columns'] = implode( ',', $columns );
 		}

@@ -332,7 +332,7 @@ class ShopGlut_Module_Bought_Together extends ShopGlut_Module {
 		$ids        = array_unique( array_map( 'absint', (array) wp_unslash( $_POST['sg_fbt'] ) ) );
 		$quantities = isset( $_POST['sg_fbt_qty'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['sg_fbt_qty'] ) ) : array();
 		$variations = isset( $_POST['sg_fbt_var'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['sg_fbt_var'] ) ) : array();
-		$attributes = isset( $_POST['sg_fbt_attr'] ) ? (array) wc_clean( wp_unslash( $_POST['sg_fbt_attr'] ) ) : array();
+		$attributes = isset( $_POST['sg_fbt_attr'] ) ? (array) map_deep( wp_unslash( $_POST['sg_fbt_attr'] ), 'sanitize_text_field' ) : array();
 		$main       = wc_get_product( isset( $_POST['sg_fbt_main'] ) ? absint( $_POST['sg_fbt_main'] ) : 0 );
 		$box        = array();
 		if ( $main ) {

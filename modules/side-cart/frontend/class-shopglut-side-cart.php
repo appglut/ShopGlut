@@ -1413,7 +1413,7 @@ class ShopGlut_Side_Cart {
             return;
         }
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        $token = preg_replace('/[^A-Za-z0-9]/', '', (string) wp_unslash($_GET['shopglut_cart_share']));
+        $token = preg_replace('/[^A-Za-z0-9]/', '', sanitize_text_field(wp_unslash($_GET['shopglut_cart_share'])));
         $lines = $token ? get_transient('shopglut_sc_share_' . $token) : false;
         $added = 0;
         // Added to what the visitor already has; nothing is removed.

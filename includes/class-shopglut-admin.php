@@ -231,7 +231,7 @@ class ShopGlut_Admin {
 		}
 		if ( ! empty( $_GET['layout_id'] ) ) {
 			$layout = ShopGlut_Layouts::get( absint( $_GET['layout_id'] ) );
-			if ( $layout && 'GET' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) && false !== strpos( self::layout_url( $layout ), 'template=' ) ) {
+			if ( $layout && 'GET' === sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) && false !== strpos( self::layout_url( $layout ), 'template=' ) ) {
 				wp_safe_redirect( self::layout_url( $layout ) );
 				exit;
 			}

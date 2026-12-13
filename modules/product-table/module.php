@@ -214,7 +214,7 @@ class ShopGlut_Module_Product_Table extends ShopGlut_Module {
 		}
 		$qtys  = isset( $_POST['sg_pt_qty'] ) && is_array( $_POST['sg_pt_qty'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['sg_pt_qty'] ) ) : array();
 		$vars  = isset( $_POST['sg_pt_var'] ) && is_array( $_POST['sg_pt_var'] ) ? array_map( 'absint', wp_unslash( $_POST['sg_pt_var'] ) ) : array();
-		$attrs = isset( $_POST['sg_pt_attr'] ) && is_array( $_POST['sg_pt_attr'] ) ? (array) wc_clean( wp_unslash( $_POST['sg_pt_attr'] ) ) : array();
+		$attrs = isset( $_POST['sg_pt_attr'] ) && is_array( $_POST['sg_pt_attr'] ) ? (array) map_deep( wp_unslash( $_POST['sg_pt_attr'] ), 'sanitize_text_field' ) : array();
 		$items = array();
 		foreach ( array_map( 'absint', (array) wp_unslash( $_POST['sg_pt_pick'] ) ) as $id ) {
 			$items[] = array( 'id' => $id, 'qty' => $qtys[ $id ] ?? 1, 'variation' => $vars[ $id ] ?? 0, 'attributes' => $attrs[ $id ] ?? array() );
